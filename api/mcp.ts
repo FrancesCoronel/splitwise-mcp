@@ -1,5 +1,7 @@
 // Splitwise MCP server for Claude (read + write), hosted as a Vercel Function.
 // Auth: requests must carry ?key=<MCP_ACCESS_KEY> (or Authorization: Bearer <MCP_ACCESS_KEY>).
+// MCP_ACCESS_KEY must be at least 32 characters, or every request is refused.
+// Write tools are only registered when SPLITWISE_ALLOW_WRITES is "true" (or "1"/"yes").
 // Splitwise is called with SPLITWISE_API_KEY from https://secure.splitwise.com/apps (it acts as you: read and write).
 
 import { timingSafeEqual } from "node:crypto";
@@ -12,6 +14,9 @@ import {
 
 const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
 const fail = (e: unknown) => ({ isError: true, content: [{ type: "text" as const, text: (e as Error).message }] });
+export const MIN_ACCESS_KEY_LENGTH = 32;
+export const writesEnabled = () => /^(1|true|yes)$/i.test(process.env.SPLITWISE_ALLOW_WRITES?.trim() ?? "");
+
 const RO = { readOnlyHint: true, openWorldHint: true } as const;
 const CREATE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } as const;
 const CHANGE = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true } as const;
@@ -30,15 +35,15 @@ function addTotals(acc: Record<string, number>, list: Money[]) {
 }
 
 export function buildServer() {
-  const server = new McpServer({ name: "splitwise", version: "1.1.0" });
+  const server = new McpServer({ name: "splitwise", version: "1.2.0" });
 
   server.registerTool(
     "whoami",
-    { title: "Current Splitwise user", description: "The Splitwise account this server reads from (id, name, email, default currency).", inputSchema: {}, annotations: RO },
+    { title: "Current Splitwise user", description: "The Splitwise account this server acts as (id, name, email, default currency), and whether write tools are enabled on this server.", inputSchema: {}, annotations: RO },
     async () => {
       try {
         const { user } = await sw("/get_current_user");
-        return json({ id: user.id, name: fullName(user), email: user.email, default_currency: user.default_currency });
+        return json({ id: user.id, name: fullName(user), email: user.email, default_currency: user.default_currency, writes_enabled: writesEnabled() });
       } catch (e) { return fail(e); }
     },
   );
@@ -179,7 +184,9 @@ export function buildServer() {
     },
   );
 
-  // ---- Write tools ---------------------------------------------------------
+  // ---- Write tools (opt-in via SPLITWISE_ALLOW_WRITES) ----------------------
+
+  if (!writesEnabled()) return server;
 
   server.registerTool(
     "create_expense",
@@ -324,9 +331,7 @@ export function buildServer() {
   return server;
 }
 
-function authorized(req: Request): boolean {
-  const expected = process.env.MCP_ACCESS_KEY;
-  if (!expected) return false;
+function authorized(req: Request, expected: string): boolean {
   const url = new URL(req.url);
   const bearer = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   const given = url.searchParams.get("key") ?? bearer ?? "";
@@ -335,7 +340,16 @@ function authorized(req: Request): boolean {
 }
 
 async function handle(req: Request): Promise<Response> {
-  if (!authorized(req)) return new Response("Unauthorized", { status: 401 });
+  const expected = process.env.MCP_ACCESS_KEY?.trim() ?? "";
+  if (expected.length < MIN_ACCESS_KEY_LENGTH) {
+    // Fail closed: a missing or short key would make the endpoint guessable.
+    return new Response(
+      `Server misconfigured: set MCP_ACCESS_KEY to a random string of at least ${MIN_ACCESS_KEY_LENGTH} characters ` +
+        "(e.g. the output of `openssl rand -hex 32`), then redeploy.",
+      { status: 500 },
+    );
+  }
+  if (!authorized(req, expected)) return new Response("Unauthorized", { status: 401 });
   // Stateless: a fresh server + transport per request (fits serverless).
   const server = buildServer();
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });

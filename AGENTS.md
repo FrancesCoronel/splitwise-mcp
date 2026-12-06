@@ -1,0 +1,87 @@
+# AGENTS.md
+
+Instructions for coding agents (Claude Code, Codex, Gemini CLI, Cursor, ...) working in this repo. There are two jobs:
+**A. Deploy it for a user** and **B. Change the code**.
+
+## A. Deploy this server for a user
+
+Goal: a production Vercel deployment, its connector URL verified, and the connector added to the user's AI client.
+
+### 1. Gather inputs (ask the user)
+
+- **Splitwise API key.** The user gets it at https://secure.splitwise.com/apps → register an app (any name and URL) → copy the **API key**.
+  - Ask them to paste it into a terminal prompt or an env var. Don't ask them to paste it into chat if your client offers a safer route.
+  - Never write it to a file inside the repo, and never echo it back.
+- **Read-only or read + write?** Default to read-only. Only enable writes if the user explicitly says so. Write tools can add, edit and delete expenses in their real Splitwise account.
+- **Vercel access.** Either they're logged in (`npx vercel whoami` succeeds) or they give you a token from https://vercel.com/account/tokens, passed as `VERCEL_TOKEN`.
+  - If they belong to several Vercel teams, ask which one and pass `--scope <team-slug>`.
+
+### 2. Deploy
+
+From the repo root:
+
+```sh
+npm install
+SPLITWISE_API_KEY='<key>' npm run setup -- --json            # read-only
+SPLITWISE_API_KEY='<key>' npm run setup -- --writes --json   # only if the user asked for writes
+```
+
+Optional flags: `--project <name>`, `--scope <team>`, `--token <token>`. To re-deploy with an existing access key, set `MCP_ACCESS_KEY` (32+ chars).
+
+On success, stdout is one JSON object:
+
+```json
+{ "connector_url": "https://<project>.vercel.app/api/mcp?key=<64 hex chars>", "base_url": "...", "writes_enabled": false, "tools": ["whoami", "..."] }
+```
+
+Progress and errors go to stderr. A non-zero exit means it failed; the last stderr line starting with `✗` says why.
+
+| Error | Fix |
+| --- | --- |
+| `Splitwise rejected the API key` | The key was copied wrong. Ask the user to copy it again. |
+| `Not logged in to Vercel` | Run `npx vercel login` (interactive, needs the user) or get a token. |
+| `answered HTTP 401` plus a Deployment Protection hint | The user must turn off Vercel Authentication for Production: Project → Settings → Deployment Protection. Then re-run. |
+| `answered HTTP 500 ... MCP_ACCESS_KEY` | The env var didn't apply. Re-run the setup. |
+
+### 3. Verify
+
+Do this yourself, then tell the user the result. The script already checked `tools/list`; confirm the write tools match what the user asked for:
+
+- Read-only: `tools` has exactly `whoami, get_balances, list_groups, list_expenses, get_expense`.
+- Writes enabled: those five plus `create_expense, create_payment, update_expense, delete_expense`.
+
+If you have MCP access afterwards, call `whoami`. It returns the Splitwise account name and `writes_enabled`.
+
+**Never create, update or delete a real expense to "test" the deployment**, unless the user explicitly asks you to.
+
+### 4. Connect the client
+
+- **Claude Code:** `claude mcp add --transport http splitwise "<connector_url>"` (quote it; it contains `?`). Add `--scope user` to make it available in every project.
+- **Gemini CLI:** `gemini mcp add --transport http -s user splitwise "<connector_url>"`
+- **Claude (claude.ai, desktop, mobile):** the user does this: Settings → Connectors → Add custom connector → paste the URL.
+- **ChatGPT:** the user does this: https://chatgpt.com/plugins → **+** → **Add custom MCP server** → Server URL = connector URL, Authentication = **No authentication**.
+- **If writes are enabled,** tell the user to set the write tools to "Ask before use" in their client.
+
+### 5. Hand-off message
+
+Give the user:
+- the connector URL, labelled as secret;
+- read-only vs write;
+- the Vercel project URL;
+- the next step they must do by hand, if any.
+
+Don't paste the Splitwise API key back.
+
+## B. Change the code
+
+- `api/mcp.ts` is the Vercel Function: endpoint auth (`MCP_ACCESS_KEY` of 32+ chars, `?key=` or bearer) and tool registration. Write tools are registered only when `writesEnabled()`.
+- `lib/splitwise.ts` holds the Splitwise HTTP client (`sw` for GET, `swPost` for form POST) and pure helpers (money in cents, share validation, `users__N__` flattening, `normalizeExpense`). Keep it outside `api/`: every file in `api/` becomes a function.
+- `scripts/setup.mjs` is the deploy script: plain Node ESM with no dependencies. Its helpers are exported for tests.
+- `test/` uses Vitest. Mock `fetch` with `vi.stubGlobal`. Tests must never reach Splitwise or Vercel; the mocks throw on unexpected URLs.
+
+Rules:
+- Run `npm test` and `npm run typecheck` before you commit. Both must pass.
+- New write tools: set `annotations` (`readOnlyHint: false`, plus `destructiveHint` / `idempotentHint` as appropriate). Register them after the `writesEnabled()` check. Validate inputs before any HTTP call. Return `normalizeExpense` output for expenses. Throw errors (the `fail()` wrapper turns them into MCP tool errors).
+- Splitwise writes can fail with HTTP 200 and a non-empty `errors` object. Always go through `swPost`, which handles that.
+- Don't add a `build` script to `package.json`. Vercel's "Other" preset would then expect a `public/` folder and fail.
+- Never commit secrets. `.env*` is gitignored except `.env.example`, which must only hold placeholders.

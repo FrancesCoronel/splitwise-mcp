@@ -62,11 +62,15 @@ const posts = () => calls.filter((c) => c.method === "POST");
 
 beforeEach(() => {
   process.env.SPLITWISE_API_KEY = "test-key";
+  process.env.SPLITWISE_ALLOW_WRITES = "true";
   calls = [];
   routes = { "GET /get_current_user": () => ({ body: { user: ME } }) };
   vi.stubGlobal("fetch", fetchMock);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  delete process.env.SPLITWISE_ALLOW_WRITES;
+});
 
 describe("tool registration", () => {
   it("lists the write tools with the right annotations", async () => {

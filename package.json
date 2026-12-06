@@ -1,11 +1,19 @@
 {
   "name": "splitwise-mcp",
+  "version": "1.2.0",
+  "description": "Remote Splitwise MCP server for Claude, ChatGPT and Gemini. One-click deploy to Vercel.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/FrancesCoronel/splitwise-mcp"
+  },
   "private": true,
   "type": "module",
   "engines": {
     "node": "22.x"
   },
   "scripts": {
+    "setup": "node scripts/setup.mjs",
     "typecheck": "tsc -p .",
     "test": "vitest run"
   },
