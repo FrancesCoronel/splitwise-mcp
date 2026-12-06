@@ -22,7 +22,8 @@ const usersSchema = z
     paid_share: z.string().describe('How much this person paid, e.g. "60.00" ("0.00" if nothing)'),
     owed_share: z.string().describe('How much of the cost this person is responsible for, e.g. "30.00"'),
   }))
-  .min(1);
+  .min(1)
+  .max(100);
 
 function addTotals(acc: Record<string, number>, list: Money[]) {
   for (const b of list ?? []) acc[b.currency_code] = num((acc[b.currency_code] ?? 0) + Number(b.amount));
