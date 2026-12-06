@@ -103,7 +103,7 @@ Returns `{ "id": 3456789012, "deleted": true }`. Splitwise keeps deleted expense
 
 ## Setup
 
-1. **Splitwise API key:** go to https://secure.splitwise.com/apps, register an app (any name, any URL), and copy the **API key**. It acts as your account with full read and write access. Splitwise has no read-only keys or scopes.
+1. **Splitwise API key:** go to https://secure.splitwise.com/apps, register an app (any name, any URL), and copy the **API key**. It authenticates as you, so the same key that reads your data can also write. Splitwise's API docs list no scopes or read-only key type, so nothing needs to change on an existing key.
 2. **Deploy:** import this repo into Vercel (Framework preset: Other). Add two environment variables:
    - `SPLITWISE_API_KEY`: the key from step 1
    - `MCP_ACCESS_KEY`: a long random string (this guards the endpoint)
