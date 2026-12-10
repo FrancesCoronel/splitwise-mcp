@@ -98,57 +98,9 @@ We haven't checked whether the Gemini app (gemini.google.com) accepts custom MCP
 
 ## How it works
 
-```mermaid
----
-config:
-  theme: base
-  fontFamily: "'Latina Essential', 'Avenir Next', 'Segoe UI', -apple-system, system-ui, Helvetica, Arial, sans-serif"
-  themeVariables:
-    fontSize: "15px"
-    primaryColor: "#f6f2f0"
-    primaryTextColor: "#253137"
-    primaryBorderColor: "#d4cac4"
-    lineColor: "#767676"
-    clusterBkg: "#f6f2f0"
-    clusterBorder: "#dacec8"
-    titleColor: "#253137"
-    edgeLabelBackground: "#ffffff"
-    tertiaryColor: "#ffffff"
----
-flowchart TB
-  clients["💬 <b>Your AI client</b><br/>Claude · ChatGPT · Claude Code · Gemini CLI"]
-
-  subgraph vercel["▲ Your Vercel project · free Hobby plan"]
-    direction TB
-    fn["<b>/api/mcp</b> · Vercel Function"]
-    auth{"Access key OK?"}
-    tools["<b>MCP tools</b><br/>5 read · 4 write (opt-in)"]
-    check["<b>Validation</b><br/>amounts in cents · shares = cost"]
-  end
-
-  env[("<b>Env vars</b><br/>🔒 SPLITWISE_API_KEY<br/>🔒 MCP_ACCESS_KEY<br/>⚙ SPLITWISE_ALLOW_WRITES")]
-  splitwise[("<b>Splitwise API</b> v3.0")]
-  deny["⛔ 401 / 500<br/>never reaches Splitwise"]
-
-  clients -->|"HTTPS · ?key=… or Bearer"| fn
-  fn --> auth
-  auth -->|no| deny
-  auth -->|yes| tools
-  tools --> check
-  check -->|"your API key"| splitwise
-  env -.-> vercel
-
-  classDef secret fill:#0c474f,stroke:#95c753,color:#ffffff
-  classDef ext fill:#253137,stroke:#253137,color:#ffffff
-  classDef bad fill:#f4d5dd,stroke:#9e2b25,color:#9e2b25
-  classDef client fill:#dacec8,stroke:#253137,color:#253137
-  classDef gate fill:#ffffff,stroke:#ca2e55,stroke-width:2px,color:#253137
-  class env secret
-  class splitwise ext
-  class deny bad
-  class clients client
-  class auth gate
-```
+<p align="center">
+  <img src="docs/assets/architecture.png" width="620" alt="Architecture. Your AI client (Claude, ChatGPT, Claude Code or Gemini CLI) calls one HTTPS endpoint with an access key in the URL or a Bearer header. Inside your Vercel project on the free Hobby plan, the /api/mcp function checks the access key (32+ characters, timing-safe; a bad key gets 401 or 500 and stops there), runs the MCP tools (5 read, always on; 4 write, opt-in) and validates amounts in cents with shares equal to the cost. Environment variables: SPLITWISE_API_KEY and MCP_ACCESS_KEY are confidential, SPLITWISE_ALLOW_WRITES is config. The function then calls the Splitwise API v3.0 with your API key, which needs Splitwise Pro; errors sent with HTTP 200 come back as errors.">
+</p>
 
 1. **Your AI client** calls one HTTPS endpoint on your own Vercel project. Claude and ChatGPT connectors pass the access key in the URL; clients that can send headers use `Authorization: Bearer`.
 2. **The function checks the access key** (🔒 confidential, 32+ characters) with a timing-safe comparison. If the key is missing, too short or wrong, the request stops there.
@@ -159,47 +111,9 @@ The function is stateless: each request gets a fresh server, so it scales to zer
 
 ### What a request looks like
 
-```mermaid
----
-config:
-  theme: base
-  fontFamily: "'Latina Essential', 'Avenir Next', 'Segoe UI', -apple-system, system-ui, Helvetica, Arial, sans-serif"
-  themeVariables:
-    fontSize: "15px"
-    actorBkg: "#253137"
-    actorBorder: "#3a474d"
-    actorTextColor: "#ffffff"
-    actorLineColor: "#767676"
-    signalColor: "#767676"
-    signalTextColor: "#767676"
-    noteBkgColor: "#dacec8"
-    noteTextColor: "#253137"
-    noteBorderColor: "#d4cac4"
-    labelBoxBkgColor: "#ca2e55"
-    labelBoxBorderColor: "#ca2e55"
-    labelTextColor: "#ffffff"
-    loopTextColor: "#767676"
-    sequenceNumberColor: "#ffffff"
----
-sequenceDiagram
-  autonumber
-  participant You
-  participant AI as AI client
-  participant MCP as Splitwise MCP
-  participant SW as Splitwise
-
-  You->>AI: "I paid Ana back $40 on Venmo"
-  AI->>MCP: create_payment { to_user_id: Ana, amount: "40" }
-  Note over MCP: Check access key and amount<br/>payer defaults to you
-  MCP->>SW: POST /create_expense<br/>payment=true · you paid 40.00 · Ana owes 40.00
-  SW-->>MCP: 200 { expenses: [...], errors: {} }
-  alt Splitwise returned errors (even with HTTP 200)
-    MCP-->>AI: Tool error with Splitwise's message
-  else Success
-    MCP-->>AI: { id, cost: 40, payment: true, net_for_me: 40, … }
-  end
-  AI-->>You: "Recorded: you paid Ana $40. You're settled up."
-```
+<p align="center">
+  <img src="docs/assets/settle-up-flow.png" width="620" alt="Settling up, step by step. 1: You tell your AI you paid Ana back $40 on Venmo. 2: Your AI calls create_payment with to_user_id Ana and amount 40. 3: The server checks the access key, turns 40 into 40.00, defaults the payer to you, and posts to Splitwise's create_expense with payment=true, you paid 40.00, Ana owes 40.00. 4: If Splitwise returns no errors, the payment comes back in the same shape as list_expenses; if it returns errors, even with HTTP 200, your AI gets a tool error with Splitwise's message. 5: Your AI confirms: Recorded, you paid Ana $40, you're settled up.">
+</p>
 
 ## Why this one
 
@@ -360,7 +274,7 @@ npm run typecheck  # tsc over api/, lib/ and test/
 | `api/mcp.ts` | The Vercel Function: endpoint auth and tool registration |
 | `lib/splitwise.ts` | Splitwise client, validation and normalization helpers (outside `api/` so Vercel doesn't deploy it as its own function) |
 | `scripts/setup.mjs` | The one-command deploy |
-| `docs/assets/` | `hero.png` (README banner, 2560×1280) and `social-preview.png` (upload under GitHub → Settings → General → Social preview). Both use the Frances Coronel design system: Latina Essential, dark teal `#253137`, raspberry `#ca2e55`. The font is licensed, so it's baked into the images and not committed. |
+| `docs/assets/` | `hero.png` (README banner, 2560×1280), `architecture.png` and `settle-up-flow.png` (README diagrams), and `social-preview.png` (upload under GitHub → Settings → General → Social preview). All use the Frances Coronel design system, with [Lucide](https://lucide.dev) icons: Latina Essential, dark teal `#253137`, raspberry `#ca2e55`. The font is licensed, so it's baked into the images and not committed. |
 | `.github/workflows/ci.yml` | Runs the typecheck and tests on every push and PR |
 | `test/` | Vitest suites for the helpers, the tools (through a real MCP client), the HTTP handler and the setup script |
 
