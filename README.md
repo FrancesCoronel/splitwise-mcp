@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FFrancesCoronel%2Fsplitwise-mcp&env=SPLITWISE_API_KEY,MCP_ACCESS_KEY,SPLITWISE_ALLOW_WRITES&envDescription=SPLITWISE_API_KEY%20(confidential)%3A%20from%20secure.splitwise.com%2Fapps.%20MCP_ACCESS_KEY%20(confidential)%3A%2032%2B%20random%20letters%2Fnumbers%20(openssl%20rand%20-hex%2032).%20SPLITWISE_ALLOW_WRITES%20(config)%3A%20true%20to%20allow%20adding%2Fediting%2Fdeleting%2C%20false%20for%20read-only.&envLink=https%3A%2F%2Fgithub.com%2FFrancesCoronel%2Fsplitwise-mcp%23environment-variables&project-name=splitwise-mcp&repository-name=splitwise-mcp"><img src="https://vercel.com/button" alt="Deploy with Vercel" height="32"></a>
+  <a href="https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FFrancesCoronel%2Fsplitwise-mcp&env=SPLITWISE_API_KEY,MCP_ACCESS_KEY,SPLITWISE_ALLOW_WRITES&envDescription=SPLITWISE_API_KEY%20(confidential)%3A%20from%20secure.splitwise.com%2Fapps%2C%20which%20needs%20a%20Splitwise%20Pro%20subscription.%20MCP_ACCESS_KEY%20(confidential)%3A%2032%2B%20random%20letters%2Fnumbers%20(openssl%20rand%20-hex%2032).%20SPLITWISE_ALLOW_WRITES%20(config)%3A%20true%20to%20allow%20adding%2Fediting%2Fdeleting%2C%20false%20for%20read-only.&envLink=https%3A%2F%2Fgithub.com%2FFrancesCoronel%2Fsplitwise-mcp%23environment-variables&project-name=splitwise-mcp&repository-name=splitwise-mcp"><img src="https://vercel.com/button" alt="Deploy with Vercel" height="32"></a>
 </p>
 
 <p align="center">
@@ -25,7 +25,10 @@
 
 # Splitwise MCP
 
-A small remote [MCP](https://modelcontextprotocol.io) server that connects Splitwise to Claude, ChatGPT and Gemini. It runs as one Vercel Function, with no database and nothing to keep running, and it's free on Vercel's Hobby plan. You can deploy it in one click, with one command, or by asking your coding agent to do it.
+A small remote [MCP](https://modelcontextprotocol.io) server that connects Splitwise to Claude, ChatGPT and Gemini. It runs as one Vercel Function, with no database and nothing to keep running, and hosting is free on Vercel's Hobby plan. You can deploy it in one click, with one command, or by asking your coding agent to do it.
+
+> [!IMPORTANT]
+> **You need a paid Splitwise Pro subscription.** Splitwise only lets Pro members register an app at [secure.splitwise.com/apps](https://secure.splitwise.com/apps), and that's the only way to get the API key this server runs on. Without Pro you can't create the key, so check your plan before you start. The Vercel side is free on the Hobby plan.
 
 ### Try asking
 
@@ -41,7 +44,7 @@ A small remote [MCP](https://modelcontextprotocol.io) server that connects Split
 
 ## Set it up in 2 minutes
 
-You need a Splitwise API key: go to https://secure.splitwise.com/apps, register an app (any name and URL), and copy its **API key** (`SPLITWISE_API_KEY`, 🔒 confidential). It acts as your whole Splitwise account, with read and write access. Splitwise has no scopes or read-only keys, which is why this server has its own write switch.
+You need a Splitwise API key, and **getting one requires a paid Splitwise Pro subscription** (see the note above). With Pro: go to https://secure.splitwise.com/apps, register an app (any name and URL), and copy its **API key** (`SPLITWISE_API_KEY`, 🔒 confidential). It acts as your whole Splitwise account, with read and write access. Splitwise has no scopes or read-only keys, which is why this server has its own write switch.
 
 Then pick one of the following.
 
@@ -326,7 +329,7 @@ Each variable is either **🔒 confidential** (a secret: in Vercel, turn on **Se
 
 | Variable | Kind | Required | Description |
 | --- | --- | --- | --- |
-| `SPLITWISE_API_KEY` | 🔒 confidential | yes | From https://secure.splitwise.com/apps. Acts as your Splitwise account. |
+| `SPLITWISE_API_KEY` | 🔒 confidential | yes | From https://secure.splitwise.com/apps (**needs a Splitwise Pro subscription**). Acts as your Splitwise account. |
 | `MCP_ACCESS_KEY` | 🔒 confidential | yes | Random string of **at least 32 characters**, letters and numbers only (symbols like `&`, `#` or `+` break the connector URL). It guards the endpoint. If it's missing or shorter, the server refuses every request with HTTP 500. |
 | `SPLITWISE_ALLOW_WRITES` | ⚙️ config | no | `true` registers the four write tools. Anything else, or unset, means read-only. |
 
