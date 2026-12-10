@@ -35,7 +35,7 @@ function addTotals(acc: Record<string, number>, list: Money[]) {
 }
 
 export function buildServer() {
-  const server = new McpServer({ name: "splitwise", version: "1.2.0" });
+  const server = new McpServer({ name: "splitwise", version: "1.3.0" });
 
   server.registerTool(
     "whoami",

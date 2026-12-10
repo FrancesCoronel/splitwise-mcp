@@ -1,0 +1,32 @@
+# Changelog
+
+All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [1.3.0] - 2026-12-10
+
+### Added
+- Repeating expenses: `create_expense` and `update_expense` take an optional `repeat_interval` (`weekly`, `fortnightly`, `monthly`, `yearly`, or `never` to stop). Repeating expenses come back with `repeat_interval` and `next_repeat`. ([#6](https://github.com/FrancesCoronel/splitwise-mcp/pull/6))
+
+### Changed
+- README redesign: banner, architecture and settle-up illustrations, setup-first layout, real-life examples, Splitwise Pro requirement, unofficial-project disclaimer. ([#5](https://github.com/FrancesCoronel/splitwise-mcp/pull/5))
+- CI runs the typecheck and tests on every push and pull request. ([#5](https://github.com/FrancesCoronel/splitwise-mcp/pull/5))
+
+## [1.2.0] - 2026-12-10
+
+### Added
+- Write tools: `create_expense`, `create_payment` (settle up), `update_expense` and `delete_expense`, with MCP annotations, share validation to the cent, and Splitwise's "HTTP 200 with errors" reported as tool errors. ([#2](https://github.com/FrancesCoronel/splitwise-mcp/pull/2))
+- `npm run setup`: one-command deploy to Vercel, with `--json` and `--dry-run` for agents. `AGENTS.md` for coding agents. Deploy with Vercel button.
+
+### Security
+- The endpoint refuses every request unless `MCP_ACCESS_KEY` (confidential) is at least 32 characters.
+- Write tools are off unless `SPLITWISE_ALLOW_WRITES` (config) is `true`. `whoami` reports `writes_enabled`.
+- Dependencies upgraded until `npm audit` reports no vulnerabilities.
+
+## [1.0.0] - 2026-11-23
+
+### Added
+- Read-only remote MCP server on Vercel: `get_balances`, `list_groups`, `list_expenses`, `get_expense` and `whoami`.
+
+[1.3.0]: https://github.com/FrancesCoronel/splitwise-mcp/releases/tag/v1.3.0
+[1.2.0]: https://github.com/FrancesCoronel/splitwise-mcp/releases/tag/v1.2.0
+[1.0.0]: https://github.com/FrancesCoronel/splitwise-mcp/releases/tag/v1.0.0
