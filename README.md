@@ -96,25 +96,25 @@ We haven't checked whether the Gemini app (gemini.google.com) accepts custom MCP
 ## How it works
 
 ```mermaid
-flowchart LR
-  clients["💬 <b>Your AI client</b><br/>Claude · ChatGPT<br/>Claude Code · Gemini CLI"]
+flowchart TB
+  clients["💬 <b>Your AI client</b><br/>Claude · ChatGPT · Claude Code · Gemini CLI"]
 
   subgraph vercel["▲ Your Vercel project · free Hobby plan"]
-    direction LR
-    fn["<b>/api/mcp</b><br/>Vercel Function"]
-    auth{"Access key<br/>OK?"}
-    tools["<b>MCP tools</b><br/>5 read<br/>4 write · opt-in"]
-    check["<b>Validation</b><br/>amounts in cents<br/>shares = cost"]
+    direction TB
+    fn["<b>/api/mcp</b> · Vercel Function"]
+    auth{"Access key OK?"}
+    tools["<b>MCP tools</b><br/>5 read · 4 write (opt-in)"]
+    check["<b>Validation</b><br/>amounts in cents · shares = cost"]
   end
 
-  env[("<b>Env vars</b><br/>🔒 SPLITWISE_API_KEY<br/>🔒 MCP_ACCESS_KEY<br/>⚙ ALLOW_WRITES")]
-  splitwise[("<b>Splitwise API</b><br/>v3.0")]
+  env[("<b>Env vars</b><br/>🔒 SPLITWISE_API_KEY<br/>🔒 MCP_ACCESS_KEY<br/>⚙ SPLITWISE_ALLOW_WRITES")]
+  splitwise[("<b>Splitwise API</b> v3.0")]
   deny["⛔ 401 / 500<br/>never reaches Splitwise"]
 
-  clients -->|"HTTPS<br/>?key=… or Bearer"| fn
+  clients -->|"HTTPS · ?key=… or Bearer"| fn
   fn --> auth
-  auth -->|yes| tools
   auth -->|no| deny
+  auth -->|yes| tools
   tools --> check
   check -->|"your API key"| splitwise
   env -.-> vercel
@@ -142,9 +142,9 @@ The function is stateless: each request gets a fresh server, so it scales to zer
 sequenceDiagram
   autonumber
   actor You
-  participant AI as Claude / ChatGPT / Gemini
-  participant MCP as Splitwise MCP<br/>(your Vercel)
-  participant SW as Splitwise API
+  participant AI as AI client
+  participant MCP as Splitwise MCP
+  participant SW as Splitwise
 
   You->>AI: "I paid Ana back $40 on Venmo"
   AI->>MCP: create_payment { to_user_id: Ana, amount: "40" }
