@@ -115,6 +115,6 @@ Rules:
 ## C. Release a version
 
 1. In one PR, bump `version` in `package.json` and `api/mcp.ts` (a test checks they match), run `npm install --package-lock-only`, and add a `## [x.y.z] - YYYY-MM-DD` section at the top of `CHANGELOG.md` (plus its link at the bottom). Use semver: a new tool or option is a minor bump, a fix is a patch.
-2. After it merges, tag the merge commit on `main` and push the tag: `git tag vX.Y.Z <sha> && git push origin vX.Y.Z`.
-3. `.github/workflows/release.yml` runs the checks, confirms the tag matches `package.json`, and publishes a GitHub release with that version's CHANGELOG section as notes.
+2. After it merges, publish the release: on GitHub, Releases → Draft a new release → create tag `vX.Y.Z` on `main` → Publish (notes can be empty). Or push the tag: `git tag vX.Y.Z <sha> && git push origin vX.Y.Z`. Some agent sessions can't push tags or create releases; then ask the user to do the GitHub step.
+3. `.github/workflows/release.yml` runs the checks, confirms the tag matches `package.json`, and sets the release notes to that version's CHANGELOG section (creating the release if the tag was pushed).
 
