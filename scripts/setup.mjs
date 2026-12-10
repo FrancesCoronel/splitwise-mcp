@@ -16,7 +16,7 @@
 //   --json                   print one JSON object at the end instead of human instructions
 //   --skip-checks            don't call Splitwise or the deployed endpoint (offline / CI)
 //   --dry-run                print the vercel commands without running anything
-//   env SPLITWISE_API_KEY    [confidential] required: from https://secure.splitwise.com/apps
+//   env SPLITWISE_API_KEY    [confidential] required: from https://secure.splitwise.com/apps (needs Splitwise Pro)
 //   env MCP_ACCESS_KEY       [confidential] optional: reuse an existing access key (32+ chars); otherwise one is generated
 //
 // Confidential vars are stored as Vercel's default type for Production, which is Sensitive;
@@ -128,14 +128,14 @@ async function main() {
   let swKey = process.env.SPLITWISE_API_KEY?.trim();
   if (!swKey && process.stdin.isTTY && !opts.dryRun) {
     const rl = createInterface({ input: process.stdin, output: process.stderr });
-    swKey = (await rl.question("Splitwise API key (from https://secure.splitwise.com/apps): ")).trim();
+    swKey = (await rl.question("Splitwise API key (from https://secure.splitwise.com/apps, which needs a Splitwise Pro subscription): ")).trim();
     rl.close();
   }
   if (!swKey && opts.dryRun) swKey = "<SPLITWISE_API_KEY>";
-  if (!swKey) throw new Error("Set SPLITWISE_API_KEY (register an app at https://secure.splitwise.com/apps and copy its API key).");
+  if (!swKey) throw new Error("Set SPLITWISE_API_KEY. Getting one needs a paid Splitwise Pro subscription: with Pro, register an app at https://secure.splitwise.com/apps and copy its API key.");
   if (!opts.skipChecks && !opts.dryRun) {
     const res = await fetch("https://secure.splitwise.com/api/v3.0/get_current_user", { headers: { Authorization: `Bearer ${swKey}` } });
-    if (!res.ok) throw new Error(`Splitwise rejected the API key (HTTP ${res.status}). Copy it again from https://secure.splitwise.com/apps.`);
+    if (!res.ok) throw new Error(`Splitwise rejected the API key (HTTP ${res.status}). Copy it again from https://secure.splitwise.com/apps, and check that your Splitwise Pro subscription is active (API keys need Pro).`);
     const { user } = await res.json();
     log(`✓ Splitwise key works for ${[user.first_name, user.last_name].filter(Boolean).join(" ")} (user ${user.id})`);
   }
