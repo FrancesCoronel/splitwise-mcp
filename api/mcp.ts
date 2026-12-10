@@ -1,49 +1,49 @@
-// Splitwise MCP server (read-only) for Claude, hosted as a Vercel Function.
+// Splitwise MCP server for Claude (read + write), hosted as a Vercel Function.
 // Auth: requests must carry ?key=<MCP_ACCESS_KEY> (or Authorization: Bearer <MCP_ACCESS_KEY>).
-// Splitwise is called with SPLITWISE_API_KEY from https://secure.splitwise.com/apps
+// MCP_ACCESS_KEY must be at least 32 characters, or every request is refused.
+// Write tools are only registered when SPLITWISE_ALLOW_WRITES is "true" (or "1"/"yes").
+// Splitwise is called with SPLITWISE_API_KEY from https://secure.splitwise.com/apps (it acts as you: read and write).
 
 import { timingSafeEqual } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
+import {
+  firstExpense, flattenUsers, fullName, money, normalizeExpense, num, paymentShares, sw, swPost, validateShares, type Money, type Share,
+} from "../lib/splitwise.js";
 
-const SW_BASE = "https://secure.splitwise.com/api/v3.0";
-
-type Money = { currency_code: string; amount: string };
-
-async function sw<T = any>(path: string, params: Record<string, string | number | undefined> = {}): Promise<T> {
-  const key = process.env.SPLITWISE_API_KEY;
-  if (!key) throw new Error("SPLITWISE_API_KEY is not set on the server.");
-  const url = new URL(SW_BASE + path);
-  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") url.searchParams.set(k, String(v));
-  const res = await fetch(url, { headers: { Authorization: `Bearer ${key}`, Accept: "application/json" } });
-  if (!res.ok) {
-    const body = (await res.text()).slice(0, 300);
-    throw new Error(`Splitwise ${res.status} on ${path}: ${body}`);
-  }
-  return res.json() as Promise<T>;
-}
-
-const fullName = (u: any) => [u?.first_name, u?.last_name].filter(Boolean).join(" ").trim() || `user ${u?.id}`;
-const num = (s: string | number | null | undefined) => Math.round(Number(s ?? 0) * 100) / 100;
 const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
 const fail = (e: unknown) => ({ isError: true, content: [{ type: "text" as const, text: (e as Error).message }] });
+export const MIN_ACCESS_KEY_LENGTH = 32;
+export const writesEnabled = () => /^(1|true|yes)$/i.test(process.env.SPLITWISE_ALLOW_WRITES?.trim() ?? "");
+
 const RO = { readOnlyHint: true, openWorldHint: true } as const;
+const CREATE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } as const;
+const CHANGE = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true } as const;
+
+const usersSchema = z
+  .array(z.object({
+    user_id: z.number().int().describe("Splitwise user id (yours from whoami; friends' from get_balances or list_groups)"),
+    paid_share: z.string().describe('How much this person paid, e.g. "60.00" ("0.00" if nothing)'),
+    owed_share: z.string().describe('How much of the cost this person is responsible for, e.g. "30.00"'),
+  }))
+  .min(1)
+  .max(100);
 
 function addTotals(acc: Record<string, number>, list: Money[]) {
   for (const b of list ?? []) acc[b.currency_code] = num((acc[b.currency_code] ?? 0) + Number(b.amount));
 }
 
-function buildServer() {
-  const server = new McpServer({ name: "splitwise", version: "1.0.0" });
+export function buildServer() {
+  const server = new McpServer({ name: "splitwise", version: "1.2.0" });
 
   server.registerTool(
     "whoami",
-    { title: "Current Splitwise user", description: "The Splitwise account this server reads from (id, name, email, default currency).", inputSchema: {}, annotations: RO },
+    { title: "Current Splitwise user", description: "The Splitwise account this server acts as (id, name, email, default currency), and whether write tools are enabled on this server.", inputSchema: {}, annotations: RO },
     async () => {
       try {
         const { user } = await sw("/get_current_user");
-        return json({ id: user.id, name: fullName(user), email: user.email, default_currency: user.default_currency });
+        return json({ id: user.id, name: fullName(user), email: user.email, default_currency: user.default_currency, writes_enabled: writesEnabled() });
       } catch (e) { return fail(e); }
     },
   );
@@ -156,24 +156,7 @@ function buildServer() {
         ]);
         const rows = expenses
           .filter((x: any) => !x.deleted_at && (a.include_payments !== false || !x.payment))
-          .map((x: any) => {
-            const mine = (x.users ?? []).find((u: any) => u.user_id === user.id);
-            return {
-              id: x.id,
-              date: x.date?.slice(0, 10),
-              description: x.description,
-              cost: num(x.cost),
-              currency: x.currency_code,
-              payment: x.payment,
-              category: x.category?.name,
-              group_id: x.group_id ?? 0,
-              paid_by: (x.users ?? []).filter((u: any) => num(u.paid_share) > 0).map((u: any) => fullName(u.user)),
-              my_share: num(mine?.owed_share),
-              i_paid: num(mine?.paid_share),
-              net_for_me: num(mine?.net_balance),
-              people: (x.users ?? []).map((u: any) => fullName(u.user)),
-            };
-          });
+          .map((x: any) => normalizeExpense(x, user.id));
         return json({ count: rows.length, next_offset: expenses.length === (a.limit ?? 50) ? (a.offset ?? 0) + (a.limit ?? 50) : null, expenses: rows });
       } catch (e) { return fail(e); }
     },
@@ -201,12 +184,154 @@ function buildServer() {
     },
   );
 
+  // ---- Write tools (opt-in via SPLITWISE_ALLOW_WRITES) ----------------------
+
+  if (!writesEnabled()) return server;
+
+  server.registerTool(
+    "create_expense",
+    {
+      title: "Add a Splitwise expense",
+      description:
+        "Log a NEW shared cost (dinner, rent, groceries, a trip booking) in Splitwise. Not for settling up: when someone pays back money they owe, use create_payment instead. " +
+        "Split it one of two ways: split_equally: true with a group_id (you paid, the cost is split evenly across every member of that group), " +
+        "or a users array giving each person's paid_share and owed_share; the paid shares must add up to cost, and so must the owed shares. " +
+        "Example: I paid 90.00 for three people -> users [{me, paid 90.00, owed 30.00}, {A, paid 0.00, owed 30.00}, {B, paid 0.00, owed 30.00}]. " +
+        "Returns the created expense.",
+      inputSchema: {
+        cost: z.string().describe('Total cost with up to 2 decimals, e.g. "90.00"'),
+        description: z.string().min(1).describe('Short label shown in Splitwise, e.g. "Dinner at Nopa"'),
+        date: z.string().optional().describe("When it happened, ISO date or datetime (default: now)"),
+        currency_code: z.string().length(3).optional().describe("Default USD"),
+        group_id: z.number().int().optional().describe("Group to put it in (ids from list_groups). Default 0 = non-group expense"),
+        category_id: z.number().int().optional().describe("Splitwise category id (optional; Splitwise picks General if omitted)"),
+        details: z.string().optional().describe("Notes attached to the expense"),
+        split_equally: z.boolean().optional().describe("true = split evenly across all members of group_id, with you as payer. Needs group_id; don't combine with users"),
+        users: usersSchema.optional().describe("Explicit split: one entry per person involved. Don't combine with split_equally"),
+      },
+      annotations: CREATE,
+    },
+    async (a) => {
+      try {
+        const cost = money(a.cost, "cost");
+        const groupId = a.group_id ?? 0;
+        if (a.split_equally && a.users) throw new Error("Use either split_equally or users, not both.");
+        if (!a.split_equally && !a.users) throw new Error("Say how to split the cost: split_equally: true with a group_id, or a users array of paid/owed shares.");
+        if (a.split_equally && groupId === 0) throw new Error("split_equally needs a group_id (ids from list_groups). For a non-group expense, pass a users array instead.");
+        if (a.users) validateShares(cost, a.users);
+        const path = "/create_expense";
+        const [{ user }, res] = await Promise.all([
+          sw("/get_current_user"),
+          swPost(path, {
+            cost, description: a.description, date: a.date, currency_code: a.currency_code ?? "USD", group_id: groupId,
+            category_id: a.category_id, details: a.details,
+            ...(a.split_equally ? { split_equally: true } : flattenUsers(a.users as Share[])),
+          }),
+        ]);
+        return json(normalizeExpense(firstExpense(res, path), user.id));
+      } catch (e) { return fail(e); }
+    },
+  );
+
+  server.registerTool(
+    "create_payment",
+    {
+      title: "Record a Splitwise payment (settle up)",
+      description:
+        "Record that one person PAID another person back, i.e. settle up a debt (\"I sent Alex $40 on Venmo\", \"Sam paid me back for rent\"). " +
+        "This reduces what they owe each other; it is not a new shared cost (use create_expense for that). " +
+        "from_user_id is who sent the money and defaults to you; to_user_id is who received it. Check get_balances first for the amount owed. " +
+        "Returns the recorded payment.",
+      inputSchema: {
+        to_user_id: z.number().int().describe("Who received the money (friend ids from get_balances; yours from whoami)"),
+        amount: z.string().describe('Amount paid, up to 2 decimals, e.g. "40.00"'),
+        from_user_id: z.number().int().optional().describe("Who sent the money. Default: you (the current Splitwise user)"),
+        date: z.string().optional().describe("When it was paid, ISO date or datetime (default: now)"),
+        currency_code: z.string().length(3).optional().describe("Default USD"),
+        description: z.string().min(1).optional().describe('Default "Payment"'),
+        group_id: z.number().int().optional().describe("Settle up within this group (ids from list_groups). Default 0 = non-group"),
+      },
+      annotations: CREATE,
+    },
+    async (a) => {
+      try {
+        const amount = money(a.amount, "amount");
+        const { user } = await sw("/get_current_user");
+        const shares = paymentShares(a.from_user_id ?? user.id, a.to_user_id, amount);
+        const path = "/create_expense";
+        const res = await swPost(path, {
+          payment: true, cost: amount, description: a.description ?? "Payment", date: a.date,
+          currency_code: a.currency_code ?? "USD", group_id: a.group_id ?? 0, ...flattenUsers(shares),
+        });
+        return json(normalizeExpense(firstExpense(res, path), user.id));
+      } catch (e) { return fail(e); }
+    },
+  );
+
+  server.registerTool(
+    "update_expense",
+    {
+      title: "Edit a Splitwise expense",
+      description:
+        "Change an existing expense or payment (ids from list_expenses). Only the fields you pass are changed. " +
+        "Passing users REPLACES the whole split: list everyone involved, with paid shares and owed shares each adding up to the cost " +
+        "(the new cost if you pass one, otherwise the current cost). Returns the updated expense.",
+      inputSchema: {
+        id: z.number().int().describe("Expense id"),
+        cost: z.string().optional().describe('New total, up to 2 decimals, e.g. "95.50"'),
+        description: z.string().min(1).optional(),
+        date: z.string().optional().describe("ISO date or datetime"),
+        currency_code: z.string().length(3).optional(),
+        group_id: z.number().int().optional().describe("Move to this group (0 = non-group)"),
+        category_id: z.number().int().optional(),
+        details: z.string().optional().describe("Notes (replaces the existing notes)"),
+        split_equally: z.boolean().optional().describe("true = re-split evenly across the group's members. Don't combine with users"),
+        users: usersSchema.optional().describe("New split, replacing all existing shares"),
+      },
+      annotations: CHANGE,
+    },
+    async ({ id, users, split_equally, ...fields }) => {
+      try {
+        if (split_equally && users) throw new Error("Use either split_equally or users, not both.");
+        const cost = fields.cost !== undefined ? money(fields.cost, "cost") : undefined;
+        const params: Record<string, string | number | boolean | undefined> = { ...fields, cost };
+        for (const k of Object.keys(params)) if (params[k] === undefined) delete params[k];
+        if (split_equally) params.split_equally = true;
+        if (users) {
+          const target = cost ?? money(String((await sw(`/get_expense/${id}`)).expense.cost), "current cost");
+          validateShares(target, users);
+          Object.assign(params, flattenUsers(users));
+        }
+        if (!Object.keys(params).length) throw new Error("Nothing to update: pass at least one field to change.");
+        const path = `/update_expense/${id}`;
+        const [{ user }, res] = await Promise.all([sw("/get_current_user"), swPost(path, params)]);
+        return json(normalizeExpense(firstExpense(res, path), user.id));
+      } catch (e) { return fail(e); }
+    },
+  );
+
+  server.registerTool(
+    "delete_expense",
+    {
+      title: "Delete a Splitwise expense",
+      description:
+        "Delete an expense or payment by id (ids from list_expenses), removing it from everyone's balances. " +
+        "Confirm with the user before calling. Splitwise keeps deleted items, so they can be restored from the Splitwise website.",
+      inputSchema: { id: z.number().int().describe("Expense id") },
+      annotations: CHANGE,
+    },
+    async ({ id }) => {
+      try {
+        await swPost(`/delete_expense/${id}`);
+        return json({ id, deleted: true });
+      } catch (e) { return fail(e); }
+    },
+  );
+
   return server;
 }
 
-function authorized(req: Request): boolean {
-  const expected = process.env.MCP_ACCESS_KEY;
-  if (!expected) return false;
+function authorized(req: Request, expected: string): boolean {
   const url = new URL(req.url);
   const bearer = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   const given = url.searchParams.get("key") ?? bearer ?? "";
@@ -215,7 +340,16 @@ function authorized(req: Request): boolean {
 }
 
 async function handle(req: Request): Promise<Response> {
-  if (!authorized(req)) return new Response("Unauthorized", { status: 401 });
+  const expected = process.env.MCP_ACCESS_KEY?.trim() ?? "";
+  if (expected.length < MIN_ACCESS_KEY_LENGTH) {
+    // Fail closed: a missing or short key would make the endpoint guessable.
+    return new Response(
+      `Server misconfigured: set MCP_ACCESS_KEY to a random string of at least ${MIN_ACCESS_KEY_LENGTH} characters ` +
+        "(e.g. the output of `openssl rand -hex 32`), then redeploy.",
+      { status: 500 },
+    );
+  }
+  if (!authorized(req, expected)) return new Response("Unauthorized", { status: 401 });
   // Stateless: a fresh server + transport per request (fits serverless).
   const server = buildServer();
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
