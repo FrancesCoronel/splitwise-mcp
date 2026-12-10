@@ -173,9 +173,9 @@ export function firstExpense(res: any, path: string): any {
 /**
  * One structured log line per write attempt, so you can see in Vercel's logs exactly what the
  * AI changed. It deliberately leaves out amounts, descriptions, names and keys: only the tool,
- * the outcome, the expense id and which fields an update touched.
+ * the outcome, the expense/group/user id and which fields an update touched.
  */
-export function audit(event: { tool: string; ok: boolean; expense_id?: number; fields?: string[]; error?: string }) {
+export function audit(event: { tool: string; ok: boolean; expense_id?: number; group_id?: number; user_id?: number; fields?: string[]; error?: string }) {
   const line = { audit: "splitwise_write", at: new Date().toISOString(), ...event };
   if (line.error) line.error = line.error.slice(0, 200);
   console.info(JSON.stringify(line));
