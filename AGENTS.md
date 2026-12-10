@@ -57,6 +57,16 @@ Progress and errors go to stderr. A non-zero exit means it failed; the last stde
 | `answered HTTP 401` plus a Deployment Protection hint | The user must turn off Vercel Authentication for Production: Project → Settings → Deployment Protection. Then re-run. |
 | `answered HTTP 500 ... MCP_ACCESS_KEY` | The env var didn't apply. Re-run the setup. |
 
+### 2b. If you have the Vercel MCP server instead of a shell
+
+Vercel's official MCP server (`https://mcp.vercel.com`, OAuth) works where there's no terminal, e.g. Claude or ChatGPT on a phone. Use it for what it's good at:
+
+- **Create the project:** have the user click the README's Deploy with Vercel button, which forks the repo and prompts for the env vars. Don't recreate that flow by hand.
+- **Config only:** you may set or change `SPLITWISE_ALLOW_WRITES` (⚙️ config) with its env-var tools as a plain (non-sensitive) variable, then trigger a production redeploy.
+- **Never handle confidential values through MCP.** `SPLITWISE_API_KEY` and `MCP_ACCESS_KEY` (🔒 confidential) would pass through the conversation. The user enters them in the Deploy form or the Vercel dashboard (Sensitive on).
+- **Verify and debug:** list deployments to confirm the latest production one is Ready, list env var names (not values) to confirm all three exist, and read runtime logs or errors if the endpoint misbehaves.
+- **Permissions:** a Vercel MCP connection can be refused (403) on a team project's env vars or firewall. Then tell the user what to click in the dashboard instead of retrying.
+
 ### 3. Verify
 
 Do this yourself, then tell the user the result. The script already checked `tools/list`; confirm the write tools match what the user asked for:
