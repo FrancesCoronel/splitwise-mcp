@@ -9,7 +9,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
 import {
-  REPEAT_INTERVALS, firstExpense, flattenUsers, fullName, money, normalizeExpense, num, paymentShares, sw, swPost, validateShares, type Money, type Share,
+  REPEAT_INTERVALS, audit, changedFields, firstExpense, flattenUsers, fullName, money, normalizeExpense, num, paymentShares, sw, swPost, validateShares, type Money, type Share,
 } from "../lib/splitwise.js";
 
 const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
@@ -242,8 +242,10 @@ export function buildServer() {
             ...(a.split_equally ? { split_equally: true } : flattenUsers(a.users as Share[])),
           }),
         ]);
-        return json(normalizeExpense(firstExpense(res, path), user.id));
-      } catch (e) { return fail(e); }
+        const x = firstExpense(res, path);
+        audit({ tool: "create_expense", ok: true, expense_id: x.id });
+        return json(normalizeExpense(x, user.id));
+      } catch (e) { audit({ tool: "create_expense", ok: false, error: (e as Error).message }); return fail(e); }
     },
   );
 
@@ -277,8 +279,10 @@ export function buildServer() {
           payment: true, cost: amount, description: a.description ?? "Payment", date: a.date,
           currency_code: a.currency_code ?? "USD", group_id: a.group_id ?? 0, ...flattenUsers(shares),
         });
-        return json(normalizeExpense(firstExpense(res, path), user.id));
-      } catch (e) { return fail(e); }
+        const x = firstExpense(res, path);
+        audit({ tool: "create_payment", ok: true, expense_id: x.id });
+        return json(normalizeExpense(x, user.id));
+      } catch (e) { audit({ tool: "create_payment", ok: false, error: (e as Error).message }); return fail(e); }
     },
   );
 
@@ -321,8 +325,10 @@ export function buildServer() {
         if (!Object.keys(params).length) throw new Error("Nothing to update: pass at least one field to change.");
         const path = `/update_expense/${id}`;
         const [{ user }, res] = await Promise.all([sw("/get_current_user"), swPost(path, params)]);
-        return json(normalizeExpense(firstExpense(res, path), user.id));
-      } catch (e) { return fail(e); }
+        const x = firstExpense(res, path);
+        audit({ tool: "update_expense", ok: true, expense_id: x.id, fields: changedFields(params) });
+        return json(normalizeExpense(x, user.id));
+      } catch (e) { audit({ tool: "update_expense", ok: false, expense_id: id, error: (e as Error).message }); return fail(e); }
     },
   );
 
@@ -339,8 +345,9 @@ export function buildServer() {
     async ({ id }) => {
       try {
         await swPost(`/delete_expense/${id}`);
+        audit({ tool: "delete_expense", ok: true, expense_id: id });
         return json({ id, deleted: true });
-      } catch (e) { return fail(e); }
+      } catch (e) { audit({ tool: "delete_expense", ok: false, expense_id: id, error: (e as Error).message }); return fail(e); }
     },
   );
 
