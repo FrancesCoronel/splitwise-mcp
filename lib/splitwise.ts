@@ -95,6 +95,10 @@ export function money(value: string, field: string): string {
   return fromCents(cents);
 }
 
+/** Splitwise's allowed values for repeat_interval (API v3.0). */
+export const REPEAT_INTERVALS = ["never", "weekly", "fortnightly", "monthly", "yearly"] as const;
+export type RepeatInterval = (typeof REPEAT_INTERVALS)[number];
+
 export type Share = { user_id: number; paid_share: string; owed_share: string };
 
 /**
@@ -153,6 +157,9 @@ export function normalizeExpense(x: any, meId: number) {
     i_paid: num(mine?.paid_share),
     net_for_me: num(mine?.net_balance),
     people: (x.users ?? []).map((u: any) => fullName(u.user)),
+    ...(x.repeat_interval && x.repeat_interval !== "never"
+      ? { repeat_interval: x.repeat_interval, next_repeat: x.next_repeat ? String(x.next_repeat).slice(0, 10) : null }
+      : {}),
   };
 }
 
