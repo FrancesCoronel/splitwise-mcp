@@ -101,3 +101,10 @@ Rules:
 - Splitwise writes can fail with HTTP 200 and a non-empty `errors` object. Always go through `swPost`, which handles that.
 - Don't add a `build` script to `package.json`. Vercel's "Other" preset would then expect a `public/` folder and fail.
 - Never commit secrets. `.env*` is gitignored except `.env.example`, which must only hold placeholders.
+
+## C. Release a version
+
+1. In one PR, bump `version` in `package.json` and `api/mcp.ts` (a test checks they match), run `npm install --package-lock-only`, and add a `## [x.y.z] - YYYY-MM-DD` section at the top of `CHANGELOG.md` (plus its link at the bottom). Use semver: a new tool or option is a minor bump, a fix is a patch.
+2. After it merges, tag the merge commit on `main` and push the tag: `git tag vX.Y.Z <sha> && git push origin vX.Y.Z`.
+3. `.github/workflows/release.yml` runs the checks, confirms the tag matches `package.json`, and publishes a GitHub release with that version's CHANGELOG section as notes.
+
