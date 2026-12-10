@@ -8,8 +8,11 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - Repeating expenses: `create_expense` and `update_expense` take an optional `repeat_interval` (`weekly`, `fortnightly`, `monthly`, `yearly`, or `never` to stop). Repeating expenses come back with `repeat_interval` and `next_repeat`. ([#6](https://github.com/FrancesCoronel/splitwise-mcp/pull/6))
 
 ### Changed
+- `list_groups` names people in non-group debts (from the friends list) and returns their `user_id`, lists groups with money owed first, and takes `active_only`. ([#9](https://github.com/FrancesCoronel/splitwise-mcp/pull/9))
 - README redesign: banner, architecture and settle-up illustrations, setup-first layout, real-life examples, Splitwise Pro requirement, unofficial-project disclaimer. ([#5](https://github.com/FrancesCoronel/splitwise-mcp/pull/5))
 - CI runs the typecheck and tests on every push and pull request. ([#5](https://github.com/FrancesCoronel/splitwise-mcp/pull/5))
+- Docs: set up and verify from a phone with the Vercel MCP server. ([#10](https://github.com/FrancesCoronel/splitwise-mcp/pull/10))
+- Versioned releases with a CHANGELOG. ([#8](https://github.com/FrancesCoronel/splitwise-mcp/pull/8))
 
 ## [1.2.0] - 2026-12-10
 
