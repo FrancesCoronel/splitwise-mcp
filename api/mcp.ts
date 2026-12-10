@@ -9,7 +9,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
 import {
-  REPEAT_INTERVALS, firstExpense, flattenUsers, fullName, money, normalizeExpense, num, paymentShares, sw, swPost, validateShares, type Money, type Share,
+  REPEAT_INTERVALS, audit, changedFields, firstExpense, flattenUsers, fullName, money, normalizeExpense, num, paymentShares, sw, swPost, validateShares, type Money, type Share,
 } from "../lib/splitwise.js";
 
 const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
@@ -23,7 +23,7 @@ const CHANGE = { readOnlyHint: false, destructiveHint: true, idempotentHint: tru
 
 const usersSchema = z
   .array(z.object({
-    user_id: z.number().int().describe("Splitwise user id (yours from whoami; friends' from get_balances or list_groups)"),
+    user_id: z.number().int().describe("Splitwise user id (yours from whoami; friends' from find_person, get_balances or list_groups)"),
     paid_share: z.string().describe('How much this person paid, e.g. "60.00" ("0.00" if nothing)'),
     owed_share: z.string().describe('How much of the cost this person is responsible for, e.g. "30.00"'),
   }))
@@ -174,6 +174,46 @@ export function buildServer() {
   );
 
   server.registerTool(
+    "find_person",
+    {
+      title: "Find a Splitwise friend",
+      description:
+        "Look up people by name or email among my Splitwise friends and group members, to get the user_id that create_expense, " +
+        "create_payment and the group tools need (e.g. \"pay Jose for this week's walks\" -> find_person \"Jose\" -> create_payment). " +
+        "Returns each match's user_id, name, email, my balance with them (positive = they owe me) and the groups we share.",
+      inputSchema: { query: z.string().min(1).describe("Part of a first name, last name or email, case-insensitive") },
+      annotations: RO,
+    },
+    async ({ query }) => {
+      try {
+        const [{ user }, { friends }, { groups }] = await Promise.all([sw("/get_current_user"), sw("/get_friends"), sw("/get_groups")]);
+        const q = query.trim().toLowerCase();
+        const people = new Map<number, any>();
+        for (const f of friends ?? []) people.set(f.id, { ...f, groups: new Set<string>() });
+        for (const g of groups ?? []) {
+          if (g.id === 0) continue;
+          for (const m of g.members ?? []) {
+            if (m.id === user.id) continue;
+            if (!people.has(m.id)) people.set(m.id, { ...m, balance: [], groups: new Set<string>() });
+            people.get(m.id).groups.add(g.name);
+          }
+        }
+        const matches = [...people.values()]
+          .filter((p) => [fullName(p), p.email ?? ""].some((t) => t.toLowerCase().includes(q)))
+          .map((p) => ({
+            user_id: p.id,
+            name: fullName(p),
+            email: p.email ?? null,
+            balance: (p.balance ?? []).filter((b: Money) => num(b.amount) !== 0).map((b: Money) => ({ currency: b.currency_code, amount: num(b.amount) })),
+            shared_groups: [...p.groups],
+          }))
+          .sort((a, b) => a.name.localeCompare(b.name));
+        return json({ query, count: matches.length, people: matches });
+      } catch (e) { return fail(e); }
+    },
+  );
+
+  server.registerTool(
     "get_expense",
     {
       title: "Expense details",
@@ -242,8 +282,10 @@ export function buildServer() {
             ...(a.split_equally ? { split_equally: true } : flattenUsers(a.users as Share[])),
           }),
         ]);
-        return json(normalizeExpense(firstExpense(res, path), user.id));
-      } catch (e) { return fail(e); }
+        const x = firstExpense(res, path);
+        audit({ tool: "create_expense", ok: true, expense_id: x.id });
+        return json(normalizeExpense(x, user.id));
+      } catch (e) { audit({ tool: "create_expense", ok: false, error: (e as Error).message }); return fail(e); }
     },
   );
 
@@ -277,8 +319,10 @@ export function buildServer() {
           payment: true, cost: amount, description: a.description ?? "Payment", date: a.date,
           currency_code: a.currency_code ?? "USD", group_id: a.group_id ?? 0, ...flattenUsers(shares),
         });
-        return json(normalizeExpense(firstExpense(res, path), user.id));
-      } catch (e) { return fail(e); }
+        const x = firstExpense(res, path);
+        audit({ tool: "create_payment", ok: true, expense_id: x.id });
+        return json(normalizeExpense(x, user.id));
+      } catch (e) { audit({ tool: "create_payment", ok: false, error: (e as Error).message }); return fail(e); }
     },
   );
 
@@ -321,8 +365,10 @@ export function buildServer() {
         if (!Object.keys(params).length) throw new Error("Nothing to update: pass at least one field to change.");
         const path = `/update_expense/${id}`;
         const [{ user }, res] = await Promise.all([sw("/get_current_user"), swPost(path, params)]);
-        return json(normalizeExpense(firstExpense(res, path), user.id));
-      } catch (e) { return fail(e); }
+        const x = firstExpense(res, path);
+        audit({ tool: "update_expense", ok: true, expense_id: x.id, fields: changedFields(params) });
+        return json(normalizeExpense(x, user.id));
+      } catch (e) { audit({ tool: "update_expense", ok: false, expense_id: id, error: (e as Error).message }); return fail(e); }
     },
   );
 
@@ -339,8 +385,9 @@ export function buildServer() {
     async ({ id }) => {
       try {
         await swPost(`/delete_expense/${id}`);
+        audit({ tool: "delete_expense", ok: true, expense_id: id });
         return json({ id, deleted: true });
-      } catch (e) { return fail(e); }
+      } catch (e) { audit({ tool: "delete_expense", ok: false, expense_id: id, error: (e as Error).message }); return fail(e); }
     },
   );
 
@@ -390,8 +437,9 @@ export function buildServer() {
         (members ?? []).forEach((m, i) => Object.assign(params, personParams(`users__${i}__`, m)));
         const res = await swPost("/create_group", params);
         if (!res.group) throw new Error("Splitwise returned no group from /create_group.");
+        audit({ tool: "create_group", ok: true, group_id: res.group.id });
         return json(groupOut(res.group));
-      } catch (e) { return fail(e); }
+      } catch (e) { audit({ tool: "create_group", ok: false, error: (e as Error).message }); return fail(e); }
     },
   );
 
@@ -409,8 +457,9 @@ export function buildServer() {
       try {
         const res = await swPost("/add_user_to_group", { group_id, ...personParams("", person) });
         const u = res.user ?? {};
+        audit({ tool: "add_to_group", ok: true, group_id, user_id: u.id ?? person.user_id });
         return json({ group_id, added: { user_id: u.id ?? person.user_id ?? null, name: u.id ? fullName(u) : person.first_name ?? null } });
-      } catch (e) { return fail(e); }
+      } catch (e) { audit({ tool: "add_to_group", ok: false, group_id, error: (e as Error).message }); return fail(e); }
     },
   );
 
@@ -427,8 +476,9 @@ export function buildServer() {
     async ({ group_id, user_id }) => {
       try {
         await swPost("/remove_user_from_group", { group_id, user_id });
+        audit({ tool: "remove_from_group", ok: true, group_id, user_id });
         return json({ group_id, removed_user_id: user_id });
-      } catch (e) { return fail(e); }
+      } catch (e) { audit({ tool: "remove_from_group", ok: false, group_id, user_id, error: (e as Error).message }); return fail(e); }
     },
   );
 
@@ -451,8 +501,9 @@ export function buildServer() {
         const res = await swPost("/create_friend", { user_email: email, user_first_name: first_name, user_last_name: last_name });
         const f = res.friend;
         if (!f) throw new Error("Splitwise returned no friend from /create_friend.");
+        audit({ tool: "add_friend", ok: true, user_id: f.id });
         return json({ user_id: f.id, name: fullName(f), email: f.email ?? email });
-      } catch (e) { return fail(e); }
+      } catch (e) { audit({ tool: "add_friend", ok: false, error: (e as Error).message }); return fail(e); }
     },
   );
 

@@ -99,6 +99,20 @@ describe("add_friend", () => {
   });
 });
 
+describe("audit log", () => {
+  it("logs group and friend writes with ids only, never emails or names", async () => {
+    const lines: any[] = [];
+    const spy = vi.spyOn(console, "info").mockImplementation((l: string) => { lines.push(JSON.parse(l)); });
+    routes["/create_friend"] = () => ({ friend: { id: 21, first_name: "Maya", email: "maya@example.com" }, errors: {} });
+    routes["/remove_user_from_group"] = () => ({ success: true, errors: {} });
+    await call("add_friend", { email: "maya@example.com", first_name: "Maya" });
+    await call("remove_from_group", { group_id: 99, user_id: 8 });
+    spy.mockRestore();
+    expect(lines.map((l) => [l.tool, l.ok, l.user_id, l.group_id])).toEqual([["add_friend", true, 21, undefined], ["remove_from_group", true, 8, 99]]);
+    expect(JSON.stringify(lines)).not.toMatch(/maya|Maya/);
+  });
+});
+
 describe("opt-in", () => {
   it("hides the group and friend tools when writes are off", async () => {
     delete process.env.SPLITWISE_ALLOW_WRITES;
