@@ -285,6 +285,7 @@ After changing an env var in Vercel, redeploy for it to take effect: Deployments
 - **The connector URL is a password.** Anyone with it can use every enabled tool on your Splitwise account. Don't paste it in shared chats or commit it.
 - **The key appears in request logs.** Claude.ai and ChatGPT connectors can't send custom headers, so the key travels in the query string. Your Vercel request logs can show it to anyone with access to your Vercel project. Clients that can send headers should use `Authorization: Bearer` instead.
 - **Prompt injection.** Expense descriptions and notes are written by whoever adds them, including friends, and they are passed to the model. Someone could write instructions into a description. With writes enabled, set the write tools to **Ask before use** (or "always ask") in your client, so you approve every change. Use a read-only server if you only need balances.
+- **Audit log.** Every write attempt (create, payment, update, delete) logs one line in your Vercel logs, tagged `"audit":"splitwise_write"`, with the tool, whether it worked, the expense id and, for updates, which fields changed. It leaves out amounts, descriptions, names and keys. Search your Vercel project's Logs for `splitwise_write` to see what your AI changed.
 - **The Splitwise API key** only lives in Vercel env vars, and the server never sends it back to clients.
 - **To revoke access**, change `MCP_ACCESS_KEY` in Vercel and redeploy, or delete the app at https://secure.splitwise.com/apps to kill the Splitwise key itself.
 
