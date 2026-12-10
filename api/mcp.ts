@@ -9,7 +9,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
 import {
-  firstExpense, flattenUsers, fullName, money, normalizeExpense, num, paymentShares, sw, swPost, validateShares, type Money, type Share,
+  REPEAT_INTERVALS, firstExpense, flattenUsers, fullName, money, normalizeExpense, num, paymentShares, sw, swPost, validateShares, type Money, type Share,
 } from "../lib/splitwise.js";
 
 const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
@@ -197,6 +197,7 @@ export function buildServer() {
         "Split it one of two ways: split_equally: true with a group_id (you paid, the cost is split evenly across every member of that group), " +
         "or a users array giving each person's paid_share and owed_share; the paid shares must add up to cost, and so must the owed shares. " +
         "Example: I paid 90.00 for three people -> users [{me, paid 90.00, owed 30.00}, {A, paid 0.00, owed 30.00}, {B, paid 0.00, owed 30.00}]. " +
+        "For a bill that comes back on a schedule (rent, a weekly dog walker, a subscription), set repeat_interval and Splitwise adds it again automatically. " +
         "Returns the created expense.",
       inputSchema: {
         cost: z.string().describe('Total cost with up to 2 decimals, e.g. "90.00"'),
@@ -208,6 +209,8 @@ export function buildServer() {
         details: z.string().optional().describe("Notes attached to the expense"),
         split_equally: z.boolean().optional().describe("true = split evenly across all members of group_id, with you as payer. Needs group_id; don't combine with users"),
         users: usersSchema.optional().describe("Explicit split: one entry per person involved. Don't combine with split_equally"),
+        repeat_interval: z.enum(REPEAT_INTERVALS).optional()
+          .describe('How often Splitwise re-adds this expense: "weekly", "fortnightly" (every 2 weeks), "monthly" or "yearly". Default "never" (one-off)'),
       },
       annotations: CREATE,
     },
@@ -224,7 +227,7 @@ export function buildServer() {
           sw("/get_current_user"),
           swPost(path, {
             cost, description: a.description, date: a.date, currency_code: a.currency_code ?? "USD", group_id: groupId,
-            category_id: a.category_id, details: a.details,
+            category_id: a.category_id, details: a.details, repeat_interval: a.repeat_interval,
             ...(a.split_equally ? { split_equally: true } : flattenUsers(a.users as Share[])),
           }),
         ]);
@@ -275,7 +278,7 @@ export function buildServer() {
       description:
         "Change an existing expense or payment (ids from list_expenses). Only the fields you pass are changed. " +
         "Passing users REPLACES the whole split: list everyone involved, with paid shares and owed shares each adding up to the cost " +
-        "(the new cost if you pass one, otherwise the current cost). Returns the updated expense.",
+        "(the new cost if you pass one, otherwise the current cost). repeat_interval changes how often it repeats; \"never\" turns repeating off. Returns the updated expense.",
       inputSchema: {
         id: z.number().int().describe("Expense id"),
         cost: z.string().optional().describe('New total, up to 2 decimals, e.g. "95.50"'),
@@ -287,6 +290,8 @@ export function buildServer() {
         details: z.string().optional().describe("Notes (replaces the existing notes)"),
         split_equally: z.boolean().optional().describe("true = re-split evenly across the group's members. Don't combine with users"),
         users: usersSchema.optional().describe("New split, replacing all existing shares"),
+        repeat_interval: z.enum(REPEAT_INTERVALS).optional()
+          .describe('"weekly", "fortnightly", "monthly" or "yearly" to repeat; "never" to stop repeating'),
       },
       annotations: CHANGE,
     },

@@ -86,7 +86,26 @@ I paid $90 for dinner; I owe 30, Ana owes 30 and Ben owes 30:
 }
 ```
 
-Optional fields: `currency_code` (default `USD`), `group_id` (default `0`, a non-group expense), `category_id`, `date` and `details`. The `users` array is sent to Splitwise as flat form params (`users__0__user_id`, `users__0__paid_share`, `users__0__owed_share`, `users__1__user_id`, and so on). A split can list at most 100 people.
+Optional fields: `currency_code` (default `USD`), `group_id` (default `0`, a non-group expense), `category_id`, `date`, `details` and `repeat_interval`. The `users` array is sent to Splitwise as flat form params (`users__0__user_id`, `users__0__paid_share`, `users__0__owed_share`, `users__1__user_id`, and so on). A split can list at most 100 people.
+
+#### `create_expense`: a repeating bill
+
+Rent that Splitwise re-adds every month, split with a roommate:
+
+```json
+{
+  "cost": "3200.00",
+  "description": "Rent",
+  "group_id": 123456,
+  "repeat_interval": "monthly",
+  "users": [
+    { "user_id": 1001, "paid_share": "3200.00", "owed_share": "1600.00" },
+    { "user_id": 2002, "paid_share": "0.00",    "owed_share": "1600.00" }
+  ]
+}
+```
+
+`repeat_interval` is `weekly`, `fortnightly` (every two weeks), `monthly` or `yearly`. Leave it out, or pass `never`, for a one-off expense. Repeating expenses come back with `repeat_interval` and `next_repeat` (the date Splitwise adds the next one). To change the schedule later, or stop it, call `update_expense` with a new `repeat_interval`, or `never`.
 
 #### `create_payment`: settle up
 

@@ -38,6 +38,8 @@ function echoExpense(id: number, form: Record<string, string>) {
     expenses: [{
       id, date: form.date ?? "2026-12-06T12:00:00Z", description: form.description, cost: form.cost, currency_code: form.currency_code,
       payment: form.payment === "true", category: { name: "General" }, group_id: Number(form.group_id) || null, users,
+      repeat_interval: form.repeat_interval ?? "never",
+      next_repeat: form.repeat_interval && form.repeat_interval !== "never" ? "2027-01-05T13:00:00Z" : null,
     }],
     errors: {},
   };
@@ -149,6 +151,53 @@ describe("create_expense", () => {
     const r = await call("create_expense", { cost: "10", description: "x", group_id: 77, split_equally: true });
     expect(r.isError).toBe(true);
     expect(r.text).toMatch(/returned no expense/);
+  });
+});
+
+describe("repeating expenses", () => {
+  const rent = {
+    cost: "3200", description: "Rent", group_id: 77,
+    users: [{ user_id: 1, paid_share: "3200", owed_share: "1600" }, { user_id: 2, paid_share: "0", owed_share: "1600" }],
+  };
+
+  it("sends repeat_interval and reports the schedule back", async () => {
+    routes["POST /create_expense"] = (f) => ({ body: echoExpense(301, f) });
+    const r = await call("create_expense", { ...rent, repeat_interval: "monthly" });
+    expect(r.isError).toBe(false);
+    expect(posts()[0].form).toMatchObject({ repeat_interval: "monthly", cost: "3200.00" });
+    expect(r.data).toMatchObject({ id: 301, repeat_interval: "monthly", next_repeat: "2027-01-05" });
+  });
+
+  it("leaves one-off expenses unchanged (no repeat fields sent or returned)", async () => {
+    routes["POST /create_expense"] = (f) => ({ body: echoExpense(302, f) });
+    const r = await call("create_expense", rent);
+    expect(posts()[0].form).not.toHaveProperty("repeat_interval");
+    expect(r.data).not.toHaveProperty("repeat_interval");
+    expect(r.data).not.toHaveProperty("next_repeat");
+  });
+
+  it.each(["weekly", "fortnightly", "yearly"])("accepts %s", async (interval) => {
+    routes["POST /create_expense"] = (f) => ({ body: echoExpense(303, f) });
+    const r = await call("create_expense", { ...rent, repeat_interval: interval });
+    expect(r.isError).toBe(false);
+    expect(posts()[0].form.repeat_interval).toBe(interval);
+  });
+
+  it("rejects values Splitwise doesn't support, without calling Splitwise", async () => {
+    const r = await call("create_expense", { ...rent, repeat_interval: "daily" });
+    expect(r.isError).toBe(true);
+    expect(posts()).toEqual([]);
+  });
+
+  it("can change or stop repeating on update", async () => {
+    routes["POST /update_expense/301"] = (f) => ({ body: echoExpense(301, { ...f, cost: "3200.00" }) });
+    const stop = await call("update_expense", { id: 301, repeat_interval: "never" });
+    expect(stop.isError).toBe(false);
+    expect(posts()[0].form).toEqual({ repeat_interval: "never" });
+    expect(stop.data).not.toHaveProperty("repeat_interval");
+    const weekly = await call("update_expense", { id: 301, repeat_interval: "weekly" });
+    expect(posts()[1].form).toEqual({ repeat_interval: "weekly" });
+    expect(weekly.data).toMatchObject({ repeat_interval: "weekly" });
   });
 });
 
