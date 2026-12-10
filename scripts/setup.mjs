@@ -16,8 +16,11 @@
 //   --json                   print one JSON object at the end instead of human instructions
 //   --skip-checks            don't call Splitwise or the deployed endpoint (offline / CI)
 //   --dry-run                print the vercel commands without running anything
-//   env SPLITWISE_API_KEY    required: from https://secure.splitwise.com/apps
-//   env MCP_ACCESS_KEY       optional: reuse an existing access key (32+ chars); otherwise one is generated
+//   env SPLITWISE_API_KEY    [confidential] required: from https://secure.splitwise.com/apps
+//   env MCP_ACCESS_KEY       [confidential] optional: reuse an existing access key (32+ chars); otherwise one is generated
+//
+// Confidential vars are stored as Vercel's default type for Production, which is Sensitive;
+// SPLITWISE_ALLOW_WRITES is config and is stored as plain (--no-sensitive).
 //   env VERCEL_BIN           optional: path to the vercel CLI (default: `vercel` on PATH, else `npx vercel@latest`)
 
 import { execFileSync, spawnSync } from "node:child_process";
@@ -149,12 +152,17 @@ async function main() {
   }
   vercel(["link", "--yes", ...(opts.project ? ["--project", opts.project] : [])]);
   log("✓ Linked Vercel project");
-  const envVars = { SPLITWISE_API_KEY: swKey, MCP_ACCESS_KEY: accessKey, SPLITWISE_ALLOW_WRITES: opts.writes ? "true" : "false" };
-  for (const [name, value] of Object.entries(envVars)) {
+  const envVars = [
+    { name: "SPLITWISE_API_KEY", value: swKey, confidential: true },
+    { name: "MCP_ACCESS_KEY", value: accessKey, confidential: true },
+    { name: "SPLITWISE_ALLOW_WRITES", value: opts.writes ? "true" : "false", confidential: false },
+  ];
+  for (const { name, value, confidential } of envVars) {
     // Value goes in on stdin, so secrets never appear in argv / the process list.
-    vercel(["env", "add", name, "--environment", "production", "--force"], { input: value });
+    vercel(["env", "add", name, "--environment", "production", "--force", ...(confidential ? [] : ["--no-sensitive"])], { input: value });
+    log(`✓ Set ${name} for Production (${confidential ? "confidential, Sensitive" : `config: ${value}`})`);
   }
-  log(`✓ Set ${Object.keys(envVars).join(", ")} for Production (writes ${opts.writes ? "enabled" : "disabled"})`);
+  log(`✓ Writes ${opts.writes ? "enabled" : "disabled"}`);
   log("… Deploying to production (about a minute)");
   const deployOut = stdoutOf(["deploy", "--prod", "--yes"]);
   const deployment = pickDeploymentUrl(deployOut);

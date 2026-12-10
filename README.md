@@ -4,7 +4,7 @@ Let Claude, ChatGPT or Gemini check your Splitwise balances, log expenses and se
 
 This is a small remote [MCP](https://modelcontextprotocol.io) server that runs as a single Vercel Function. It has no database and nothing to keep running, and it's free on Vercel's Hobby plan. You can deploy it in one click, with one command, or by asking your coding agent to do it.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FFrancesCoronel%2Fsplitwise-mcp&env=SPLITWISE_API_KEY,MCP_ACCESS_KEY,SPLITWISE_ALLOW_WRITES&envDescription=SPLITWISE_API_KEY%3A%20from%20secure.splitwise.com%2Fapps.%20MCP_ACCESS_KEY%3A%2032%2B%20random%20characters%20(openssl%20rand%20-hex%2032).%20SPLITWISE_ALLOW_WRITES%3A%20true%20to%20allow%20adding%2Fediting%2Fdeleting%2C%20false%20for%20read-only.&envLink=https%3A%2F%2Fgithub.com%2FFrancesCoronel%2Fsplitwise-mcp%23environment-variables&project-name=splitwise-mcp&repository-name=splitwise-mcp)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FFrancesCoronel%2Fsplitwise-mcp&env=SPLITWISE_API_KEY,MCP_ACCESS_KEY,SPLITWISE_ALLOW_WRITES&envDescription=SPLITWISE_API_KEY%20(confidential)%3A%20from%20secure.splitwise.com%2Fapps.%20MCP_ACCESS_KEY%20(confidential)%3A%2032%2B%20random%20letters%2Fnumbers%20(openssl%20rand%20-hex%2032).%20SPLITWISE_ALLOW_WRITES%20(config)%3A%20true%20to%20allow%20adding%2Fediting%2Fdeleting%2C%20false%20for%20read-only.&envLink=https%3A%2F%2Fgithub.com%2FFrancesCoronel%2Fsplitwise-mcp%23environment-variables&project-name=splitwise-mcp&repository-name=splitwise-mcp)
 
 ## Why this one
 
@@ -135,7 +135,7 @@ Then pick one of the following.
 ### Option 1: Deploy button
 
 1. Click **Deploy with Vercel** above.
-2. Fill in the three [environment variables](#environment-variables). For `MCP_ACCESS_KEY`, generate a value with `openssl rand -hex 32` or a password manager (32+ characters).
+2. Fill in the three [environment variables](#environment-variables): `SPLITWISE_API_KEY` (🔒 confidential), `MCP_ACCESS_KEY` (🔒 confidential: generate it with `openssl rand -hex 32` or a password manager, 32+ letters and numbers) and `SPLITWISE_ALLOW_WRITES` (⚙️ config: `true` or `false`). Afterwards, mark the two confidential ones as **Sensitive** under Project → Settings → Environment Variables.
 3. When it finishes, your connector URL is `https://<your-project>.vercel.app/api/mcp?key=<MCP_ACCESS_KEY>`.
 4. [Add it to your AI client](#connect-your-ai-client).
 
@@ -184,11 +184,15 @@ We haven't checked whether the Gemini app (gemini.google.com) accepts custom MCP
 
 Copy [`.env.example`](.env.example) for local use.
 
-| Variable | Required | Description |
-| --- | --- | --- |
-| `SPLITWISE_API_KEY` | yes | From https://secure.splitwise.com/apps. Acts as your Splitwise account. |
-| `MCP_ACCESS_KEY` | yes | Random string of **at least 32 characters** that guards the endpoint. If it's missing or shorter, the server refuses every request with HTTP 500. |
-| `SPLITWISE_ALLOW_WRITES` | no | `true` registers the four write tools. Anything else, or unset, means read-only. |
+Each variable is either **🔒 confidential** (a secret: in Vercel, turn on **Sensitive** so the value can never be read back, and never commit it, paste it in chats or log it) or **⚙️ config** (a plain setting that is safe to view and share).
+
+| Variable | Kind | Required | Description |
+| --- | --- | --- | --- |
+| `SPLITWISE_API_KEY` | 🔒 confidential | yes | From https://secure.splitwise.com/apps. Acts as your Splitwise account. |
+| `MCP_ACCESS_KEY` | 🔒 confidential | yes | Random string of **at least 32 characters**, letters and numbers only (symbols like `&`, `#` or `+` break the connector URL). It guards the endpoint. If it's missing or shorter, the server refuses every request with HTTP 500. |
+| `SPLITWISE_ALLOW_WRITES` | ⚙️ config | no | `true` registers the four write tools. Anything else, or unset, means read-only. |
+
+A Sensitive variable's value can't be revealed later, even by you. Keep your own copy of `MCP_ACCESS_KEY` in a password manager, because it is part of your connector URL. `npm run setup` stores the two confidential variables as Sensitive and the config one as plain.
 
 After changing an env var in Vercel, redeploy for it to take effect: Deployments → ⋯ → Redeploy, or `npx vercel deploy --prod`.
 

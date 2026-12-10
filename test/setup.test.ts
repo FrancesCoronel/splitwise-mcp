@@ -52,7 +52,7 @@ describe("setup script", () => {
       ["link", "--yes", "--project", "my-sw", "--token", "tok"],
       ["env", "add", "SPLITWISE_API_KEY", "--environment", "production", "--force", "--token", "tok"],
       ["env", "add", "MCP_ACCESS_KEY", "--environment", "production", "--force", "--token", "tok"],
-      ["env", "add", "SPLITWISE_ALLOW_WRITES", "--environment", "production", "--force", "--token", "tok"],
+      ["env", "add", "SPLITWISE_ALLOW_WRITES", "--environment", "production", "--force", "--no-sensitive", "--token", "tok"],
       ["deploy", "--prod", "--yes", "--token", "tok"],
       ["inspect", "https://splitwise-mcp-a1b2c3d4e-team.vercel.app", "--token", "tok"],
     ]);

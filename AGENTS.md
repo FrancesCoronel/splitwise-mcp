@@ -3,13 +3,26 @@
 Instructions for coding agents (Claude Code, Codex, Gemini CLI, Cursor, ...) working in this repo. There are two jobs:
 **A. Deploy it for a user** and **B. Change the code**.
 
+## Env vars: always say whether each one is confidential or config
+
+Whenever you mention, set or ask for an env var (to the user, in docs, in scripts), label it:
+
+| Variable | Kind | In Vercel |
+| --- | --- | --- |
+| `SPLITWISE_API_KEY` | 🔒 confidential | Sensitive |
+| `MCP_ACCESS_KEY` | 🔒 confidential | Sensitive |
+| `SPLITWISE_ALLOW_WRITES` | ⚙️ config | plain (not sensitive) |
+
+- Confidential values are never echoed, logged, committed, or put in argv or URLs you print. The connector URL is the one exception, and you must label it as secret.
+- New env vars get a label in the README table, `.env.example` and this table.
+
 ## A. Deploy this server for a user
 
 Goal: a production Vercel deployment, its connector URL verified, and the connector added to the user's AI client.
 
 ### 1. Gather inputs (ask the user)
 
-- **Splitwise API key.** The user gets it at https://secure.splitwise.com/apps → register an app (any name and URL) → copy the **API key**.
+- **Splitwise API key** (`SPLITWISE_API_KEY`, 🔒 confidential). The user gets it at https://secure.splitwise.com/apps → register an app (any name and URL) → copy the **API key**.
   - Ask them to paste it into a terminal prompt or an env var. Don't ask them to paste it into chat if your client offers a safer route.
   - Never write it to a file inside the repo, and never echo it back.
 - **Read-only or read + write?** Default to read-only. Only enable writes if the user explicitly says so. Write tools can add, edit and delete expenses in their real Splitwise account.
@@ -26,7 +39,7 @@ SPLITWISE_API_KEY='<key>' npm run setup -- --json            # read-only
 SPLITWISE_API_KEY='<key>' npm run setup -- --writes --json   # only if the user asked for writes
 ```
 
-Optional flags: `--project <name>`, `--scope <team>`, `--token <token>`. To re-deploy with an existing access key, set `MCP_ACCESS_KEY` (32+ chars).
+Optional flags: `--project <name>`, `--scope <team>`, `--token <token>`. To re-deploy with an existing access key, set `MCP_ACCESS_KEY` (🔒 confidential, 32+ letters and numbers). The script stores both confidential variables as Sensitive and `SPLITWISE_ALLOW_WRITES` (⚙️ config) as plain.
 
 On success, stdout is one JSON object:
 
