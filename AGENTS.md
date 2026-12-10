@@ -72,7 +72,7 @@ Vercel's official MCP server (`https://mcp.vercel.com`, OAuth) works where there
 Do this yourself, then tell the user the result. The script already checked `tools/list`; confirm the write tools match what the user asked for:
 
 - Read-only: `tools` has exactly `whoami, get_balances, list_groups, list_expenses, get_expense`.
-- Writes enabled: those five plus `create_expense, create_payment, update_expense, delete_expense`.
+- Writes enabled: those five plus `create_expense, create_payment, update_expense, delete_expense, create_group, add_to_group, remove_from_group, add_friend`.
 
 If you have MCP access afterwards, call `whoami`. It returns the Splitwise account name and `writes_enabled`.
 

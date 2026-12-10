@@ -168,6 +168,12 @@ If you want group or friend management, or Splitwise OAuth, look at trustxai or 
 | `create_payment` | Record a settle-up payment from one person to another | not read-only, not idempotent |
 | `update_expense` | Change fields on an existing expense or payment (only the ones you pass) | not read-only, destructive |
 | `delete_expense` | Delete an expense or payment | not read-only, destructive |
+| `create_group` | Create a group (apartment, trip, household) and add people by user id or email | not read-only, not idempotent |
+| `add_to_group` | Add someone to a group, by user id or email | not read-only |
+| `remove_from_group` | Remove someone from a group (Splitwise refuses if they still owe or are owed) | not read-only, destructive |
+| `add_friend` | Add a friend by email | not read-only, not idempotent |
+
+Adding someone by email (`create_group`, `add_to_group`, `add_friend`) makes Splitwise email them an invite, so your AI should confirm with you first.
 
 The write tools return the expense in the same shape `list_expenses` uses:
 `id, date, description, cost, currency, payment, category, group_id, paid_by, my_share, i_paid, net_for_me, people`.

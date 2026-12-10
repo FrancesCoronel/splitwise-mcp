@@ -344,6 +344,118 @@ export function buildServer() {
     },
   );
 
+  // ---- Group and friend management (also opt-in via SPLITWISE_ALLOW_WRITES) ----
+
+  const personSchema = z
+    .object({
+      user_id: z.number().int().optional().describe("An existing Splitwise user (ids from list_groups, get_balances or find_person)"),
+      email: z.string().email().optional().describe("Invite someone by email instead (Splitwise emails them an invite)"),
+      first_name: z.string().min(1).optional().describe("Needed with email"),
+      last_name: z.string().optional(),
+    })
+    .refine((p) => p.user_id !== undefined || (p.email && p.first_name), { message: "Give a user_id, or an email with a first_name" });
+
+  const personParams = (prefix: string, p: { user_id?: number; email?: string; first_name?: string; last_name?: string }) =>
+    p.user_id !== undefined
+      ? { [`${prefix}user_id`]: p.user_id }
+      : { [`${prefix}email`]: p.email, [`${prefix}first_name`]: p.first_name, [`${prefix}last_name`]: p.last_name };
+
+  const groupOut = (g: any) => ({
+    group_id: g.id,
+    name: g.name,
+    type: g.group_type ?? null,
+    members: (g.members ?? []).map((m: any) => ({ user_id: m.id, name: fullName(m) })),
+  });
+
+  server.registerTool(
+    "create_group",
+    {
+      title: "Create a Splitwise group",
+      description:
+        "Create a new group (an apartment, a trip, a household) and optionally add people to it. You are added automatically. " +
+        "Adding someone by email makes Splitwise send them an invite, so confirm with the user first. Returns the group with its group_id.",
+      inputSchema: {
+        name: z.string().min(1).max(100).describe('e.g. "Apartment 3B" or "Puerto Rico trip"'),
+        type: z.enum(["apartment", "house", "trip", "other"]).optional().describe("Default other"),
+        simplify_debts: z.boolean().optional().describe("Let Splitwise simplify debts in this group (default true)"),
+        members: z.array(personSchema).max(50).optional().describe("People to add besides you"),
+      },
+      annotations: CREATE,
+    },
+    async ({ name, type, simplify_debts, members }) => {
+      try {
+        const params: Record<string, string | number | boolean | undefined> = {
+          name, group_type: type ?? "other", simplify_by_default: simplify_debts ?? true,
+        };
+        (members ?? []).forEach((m, i) => Object.assign(params, personParams(`users__${i}__`, m)));
+        const res = await swPost("/create_group", params);
+        if (!res.group) throw new Error("Splitwise returned no group from /create_group.");
+        return json(groupOut(res.group));
+      } catch (e) { return fail(e); }
+    },
+  );
+
+  server.registerTool(
+    "add_to_group",
+    {
+      title: "Add someone to a Splitwise group",
+      description:
+        "Add one person to an existing group (group ids from list_groups), by user_id or by email. " +
+        "Adding by email makes Splitwise send them an invite, so confirm with the user first.",
+      inputSchema: { group_id: z.number().int().positive(), person: personSchema },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async ({ group_id, person }) => {
+      try {
+        const res = await swPost("/add_user_to_group", { group_id, ...personParams("", person) });
+        const u = res.user ?? {};
+        return json({ group_id, added: { user_id: u.id ?? person.user_id ?? null, name: u.id ? fullName(u) : person.first_name ?? null } });
+      } catch (e) { return fail(e); }
+    },
+  );
+
+  server.registerTool(
+    "remove_from_group",
+    {
+      title: "Remove someone from a Splitwise group",
+      description:
+        "Remove one person from a group. Splitwise refuses if they still have a non-zero balance in that group; settle up first. " +
+        "Confirm with the user before calling.",
+      inputSchema: { group_id: z.number().int().positive(), user_id: z.number().int() },
+      annotations: CHANGE,
+    },
+    async ({ group_id, user_id }) => {
+      try {
+        await swPost("/remove_user_from_group", { group_id, user_id });
+        return json({ group_id, removed_user_id: user_id });
+      } catch (e) { return fail(e); }
+    },
+  );
+
+  server.registerTool(
+    "add_friend",
+    {
+      title: "Add a Splitwise friend",
+      description:
+        "Add a friend by email so you can split expenses with them outside a group. " +
+        "If they aren't on Splitwise yet, Splitwise emails them an invite, so confirm with the user first. Returns their user_id.",
+      inputSchema: {
+        email: z.string().email(),
+        first_name: z.string().min(1),
+        last_name: z.string().optional(),
+      },
+      annotations: CREATE,
+    },
+    async ({ email, first_name, last_name }) => {
+      try {
+        const res = await swPost("/create_friend", { user_email: email, user_first_name: first_name, user_last_name: last_name });
+        const f = res.friend;
+        if (!f) throw new Error("Splitwise returned no friend from /create_friend.");
+        return json({ user_id: f.id, name: fullName(f), email: f.email ?? email });
+      } catch (e) { return fail(e); }
+    },
+  );
+
   return server;
 }
 
