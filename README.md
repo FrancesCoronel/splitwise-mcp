@@ -288,7 +288,7 @@ After changing an env var in Vercel, redeploy for it to take effect: Deployments
 - **The Splitwise API key** only lives in Vercel env vars, and the server never sends it back to clients.
 - **To revoke access**, change `MCP_ACCESS_KEY` in Vercel and redeploy, or delete the app at https://secure.splitwise.com/apps to kill the Splitwise key itself.
 
-Found a vulnerability? Please open a private security advisory on GitHub (Security → Report a vulnerability) instead of a public issue.
+Found a vulnerability? See [SECURITY.md](SECURITY.md): please report it privately (Security → Report a vulnerability), not in a public issue.
 
 ## Development
 
