@@ -84,6 +84,14 @@ Paste this into Claude Code, Codex, Gemini CLI or another coding agent that can 
 
 The agent follows [`AGENTS.md`](AGENTS.md). It asks for your Splitwise key, runs the setup script and checks the endpoint. Where it can (Claude Code, Gemini CLI), it also adds the connector for you.
 
+### Option 4: From your phone, with the Vercel MCP
+
+No terminal needed. Use the [Deploy button](#option-1-deploy-button) in your phone's browser, then connect Vercel's official MCP server (`https://mcp.vercel.com`, signs in with OAuth) to Claude or ChatGPT and ask:
+
+> Check my splitwise-mcp Vercel project: is the latest production deployment ready, which env vars are set, and are there any runtime errors?
+
+With the Vercel MCP your AI can check deployments, read logs, and set the config variable `SPLITWISE_ALLOW_WRITES` (⚙️ config). Enter the two confidential variables yourself in the Deploy form or the Vercel dashboard, not through chat, so they never pass through the conversation. See [Vercel MCP docs](https://vercel.com/docs/agent-resources/vercel-mcp).
+
 ## Connect your AI client
 
 Use the connector URL `https://<your-project>.vercel.app/api/mcp?key=<MCP_ACCESS_KEY>`.
