@@ -1,0 +1,36 @@
+# From FrancesCoronel/workflows templates/workflows/pr.yml, trimmed for this repo:
+# no coverage job (no test:coverage script yet) and no web-quality job (not a web app).
+name: PR
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # typecheck and test from package.json, plus npm audit of production deps
+  ci:
+    uses: FrancesCoronel/workflows/.github/workflows/ci-node.yml@v1
+    with:
+      node-version: "22" # matches engines.node and the Vercel runtime
+
+  security:
+    uses: FrancesCoronel/workflows/.github/workflows/security.yml@v1
+    with:
+      # Dependency review needs GitHub Advanced Security on private repos; it turns on once the repo is public
+      dependency-review: ${{ github.event.repository.private == false }}
+
+  dependabot:
+    needs: [ci, security]
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
+    uses: FrancesCoronel/workflows/.github/workflows/dependabot-automerge.yml@v1
+    permissions:
+      contents: write
+      pull-requests: write

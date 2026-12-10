@@ -1,0 +1,19 @@
+# From FrancesCoronel/workflows templates/workflows/codeql.yml
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"
+
+jobs:
+  codeql:
+    # Code scanning on a private repo needs GitHub Advanced Security, so this runs once the repo is public
+    if: github.event.repository.private == false
+    uses: FrancesCoronel/workflows/.github/workflows/codeql.yml@v1
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
