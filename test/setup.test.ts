@@ -73,7 +73,7 @@ describe("setup script", () => {
 
   it("fails clearly without a Splitwise key or with a short access key", () => {
     const v = fakeVercel;
-    expect(() => run(["--skip-checks"], { VERCEL_BIN: v().bin })).toThrow(/Set SPLITWISE_API_KEY/);
+    expect(() => run(["--skip-checks"], { VERCEL_BIN: v().bin })).toThrow(/Set SPLITWISE_API_KEY.*Splitwise Pro/);
     expect(() => run(["--skip-checks"], { VERCEL_BIN: v().bin, SPLITWISE_API_KEY: "x", MCP_ACCESS_KEY: "short" })).toThrow(/at least 32/);
   });
 });

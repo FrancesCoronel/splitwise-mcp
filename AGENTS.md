@@ -22,6 +22,7 @@ Goal: a production Vercel deployment, its connector URL verified, and the connec
 
 ### 1. Gather inputs (ask the user)
 
+- **Splitwise Pro first.** Before anything else, ask whether the user has a paid **Splitwise Pro** subscription. Registering an app (the only way to get an API key) requires Pro. If they don't have it, stop and tell them; nothing else here works without the key.
 - **Splitwise API key** (`SPLITWISE_API_KEY`, 🔒 confidential). The user gets it at https://secure.splitwise.com/apps → register an app (any name and URL) → copy the **API key**.
   - Ask them to paste it into a terminal prompt or an env var. Don't ask them to paste it into chat if your client offers a safer route.
   - Never write it to a file inside the repo, and never echo it back.
@@ -51,7 +52,7 @@ Progress and errors go to stderr. A non-zero exit means it failed; the last stde
 
 | Error | Fix |
 | --- | --- |
-| `Splitwise rejected the API key` | The key was copied wrong. Ask the user to copy it again. |
+| `Splitwise rejected the API key` | The key was copied wrong, or the account's Splitwise Pro subscription lapsed. Ask the user to check both. |
 | `Not logged in to Vercel` | Run `npx vercel login` (interactive, needs the user) or get a token. |
 | `answered HTTP 401` plus a Deployment Protection hint | The user must turn off Vercel Authentication for Production: Project → Settings → Deployment Protection. Then re-run. |
 | `answered HTTP 500 ... MCP_ACCESS_KEY` | The env var didn't apply. Re-run the setup. |
@@ -93,6 +94,8 @@ Don't paste the Splitwise API key back.
 - `test/` uses Vitest. Mock `fetch` with `vi.stubGlobal`. Tests must never reach Splitwise or Vercel; the mocks throw on unexpected URLs.
 
 Rules:
+- Keep PRs modular: one feature or change per PR. A docs tweak, a new tool and a dependency bump are three PRs, not one.
+- Never use the Splitwise logo or brand art. The name in plain text is fine; keep the "not affiliated" note in the README.
 - Run `npm test` and `npm run typecheck` before you commit. Both must pass.
 - New write tools: set `annotations` (`readOnlyHint: false`, plus `destructiveHint` / `idempotentHint` as appropriate). Register them after the `writesEnabled()` check. Validate inputs before any HTTP call. Return `normalizeExpense` output for expenses. Throw errors (the `fail()` wrapper turns them into MCP tool errors).
 - Splitwise writes can fail with HTTP 200 and a non-empty `errors` object. Always go through `swPost`, which handles that.
