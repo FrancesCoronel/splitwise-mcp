@@ -25,6 +25,8 @@
 
 # Splitwise MCP
 
+<sub>Unofficial · not affiliated with or endorsed by Splitwise, Inc.</sub>
+
 A small remote [MCP](https://modelcontextprotocol.io) server that connects Splitwise to Claude, ChatGPT and Gemini. It runs as one Vercel Function, with no database and nothing to keep running, and hosting is free on Vercel's Hobby plan. You can deploy it in one click, with one command, or by asking your coding agent to do it.
 
 > [!IMPORTANT]
@@ -34,13 +36,13 @@ A small remote [MCP](https://modelcontextprotocol.io) server that connects Split
 
 > 💬 *"Who owes me money right now?"*
 >
+> 💬 *"Add this month's rent, $3,200, split evenly in our apartment group."*
+>
+> 💬 *"I paid Maya $120 for this week's dog walks, so record it."*
+>
+> 💬 *"Has everyone paid their share of November rent?"*
+>
 > 💬 *"Split last night's $90 dinner at Nopa with Ana and Ben. I paid."*
->
-> 💬 *"I just Venmo'd Sam $42.50 for the concert tickets, so record it."*
->
-> 💬 *"What did our Tahoe group spend in November, and who still owes what?"*
->
-> 💬 *"That grocery run was actually $64.20, so fix it."*
 
 ## Set it up in 2 minutes
 
@@ -283,3 +285,5 @@ Don't add a `build` script to `package.json`. On Vercel's "Other" preset, a `bui
 ## License
 
 [MIT](LICENSE)
+
+*Unofficial. Not affiliated with or endorsed by Splitwise, Inc. Splitwise is a trademark of Splitwise, Inc.*

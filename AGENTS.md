@@ -94,6 +94,8 @@ Don't paste the Splitwise API key back.
 - `test/` uses Vitest. Mock `fetch` with `vi.stubGlobal`. Tests must never reach Splitwise or Vercel; the mocks throw on unexpected URLs.
 
 Rules:
+- Keep PRs modular: one feature or change per PR. A docs tweak, a new tool and a dependency bump are three PRs, not one.
+- Never use the Splitwise logo or brand art. The name in plain text is fine; keep the "not affiliated" note in the README.
 - Run `npm test` and `npm run typecheck` before you commit. Both must pass.
 - New write tools: set `annotations` (`readOnlyHint: false`, plus `destructiveHint` / `idempotentHint` as appropriate). Register them after the `writesEnabled()` check. Validate inputs before any HTTP call. Return `normalizeExpense` output for expenses. Throw errors (the `fail()` wrapper turns them into MCP tool errors).
 - Splitwise writes can fail with HTTP 200 and a non-empty `errors` object. Always go through `swPost`, which handles that.
