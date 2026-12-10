@@ -109,7 +109,7 @@ We haven't checked whether the Gemini app (gemini.google.com) accepts custom MCP
 ## How it works
 
 <p align="center">
-  <img src="docs/assets/architecture.png" width="620" alt="Architecture. Your AI client (Claude, ChatGPT, Claude Code or Gemini CLI) calls one HTTPS endpoint with an access key in the URL or a Bearer header. Inside your Vercel project on the free Hobby plan, the /api/mcp function checks the access key (32+ characters, timing-safe; a bad key gets 401 or 500 and stops there), runs the MCP tools (5 read, always on; 4 write, opt-in) and validates amounts in cents with shares equal to the cost. Environment variables: SPLITWISE_API_KEY and MCP_ACCESS_KEY are confidential, SPLITWISE_ALLOW_WRITES is config. The function then calls the Splitwise API v3.0 with your API key, which needs Splitwise Pro; errors sent with HTTP 200 come back as errors.">
+  <img src="docs/assets/architecture.png" width="620" alt="Architecture. Your AI client (Claude, ChatGPT, Claude Code or Gemini CLI) calls one HTTPS endpoint with an access key in the URL or a Bearer header. Inside your Vercel project on the free Hobby plan, the /api/mcp function checks the access key (32+ characters, timing-safe; a bad key gets 401 or 500 and stops there), runs the MCP tools (read tools always on, write tools opt-in) and validates amounts in cents with shares equal to the cost. Environment variables: SPLITWISE_API_KEY and MCP_ACCESS_KEY are confidential, SPLITWISE_ALLOW_WRITES is config. The function then calls the Splitwise API v3.0 with your API key, which needs Splitwise Pro; errors sent with HTTP 200 come back as errors.">
 </p>
 
 1. **Your AI client** calls one HTTPS endpoint on your own Vercel project. Claude and ChatGPT connectors pass the access key in the URL; clients that can send headers use `Authorization: Bearer`.
@@ -157,6 +157,7 @@ If you want group or friend management, or Splitwise OAuth, look at trustxai or 
 | `get_balances` | Who owes you and who you owe, per person, per group, with totals |
 | `list_groups` | Each group with your net balance and the debts involving you |
 | `list_expenses` | Expense history, filterable by date, friend or group |
+| `find_person` | Find a friend or group member by name or email: their user id, your balance with them, shared groups |
 | `get_expense` | Full detail for one expense (shares, notes, receipt) |
 | `whoami` | The Splitwise account in use, and whether writes are enabled |
 
