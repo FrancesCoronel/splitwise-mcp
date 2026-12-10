@@ -1,0 +1,34 @@
+name: Report a problem
+description: Setup failed, a tool returned the wrong thing, or the server behaved differently from the README 🛠️
+title: "Problem: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Never paste your Splitwise API key, access key or connector URL here. Replace them with `<redacted>`.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where did it go wrong?
+      options:
+        - npm run setup
+        - Deploy with Vercel button
+        - A tool call (whoami, get_balances, create_expense, ...)
+        - Connecting a client (Claude, ChatGPT, Gemini CLI, ...)
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you got. For setup, paste the last `✗` line of the output.
+    validations:
+      required: true
+  - type: input
+    id: writes
+    attributes:
+      label: Read-only or writes enabled?
+      placeholder: read-only
+    validations:
+      required: false

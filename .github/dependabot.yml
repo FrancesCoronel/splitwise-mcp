@@ -1,14 +1,24 @@
+# From FrancesCoronel/workflows templates/dependabot.yml
+# Groups patch + minor bumps into one PR per ecosystem per week. Majors come in individually.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 5
     groups:
       minor-and-patch:
         update-types: [minor, patch]
-    open-pull-requests-limit: 5
+    ignore:
+      # Vercel runs this on Node 22 (engines.node), so its types stay on 22
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

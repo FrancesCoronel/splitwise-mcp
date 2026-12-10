@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/FrancesCoronel/splitwise-mcp/actions/workflows/ci.yml"><img src="https://github.com/FrancesCoronel/splitwise-mcp/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/FrancesCoronel/splitwise-mcp/actions/workflows/pr.yml"><img src="https://github.com/FrancesCoronel/splitwise-mcp/actions/workflows/pr.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ca2e55" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/MCP-Streamable%20HTTP-253137" alt="MCP Streamable HTTP">
   <img src="https://img.shields.io/badge/runs%20on-Vercel-000000?logo=vercel" alt="Runs on Vercel">
@@ -312,7 +312,8 @@ npm run typecheck  # tsc over api/, lib/ and test/
 | `lib/splitwise.ts` | Splitwise client, validation and normalization helpers (outside `api/` so Vercel doesn't deploy it as its own function) |
 | `scripts/setup.mjs` | The one-command deploy |
 | `docs/assets/` | `hero.png` (README banner, 2560×1280), `architecture.png` and `settle-up-flow.png` (README diagrams), and `social-preview.png` (upload under GitHub → Settings → General → Social preview). All use the Frances Coronel design system, with [Lucide](https://lucide.dev) icons: Latina Essential, dark teal `#253137`, raspberry `#ca2e55`. The font is licensed, so it's baked into the images and not committed. |
-| `.github/workflows/ci.yml` | Runs the typecheck and tests on every push and PR |
+| `.github/workflows/` | `pr.yml` runs the typecheck, tests, dependency audit and security checks on every push and PR, from the shared [FrancesCoronel/workflows](https://github.com/FrancesCoronel/workflows); `codeql.yml` and `community.yml` come from there too |
+| `SECURITY.md` | How to report a vulnerability privately |
 | `test/` | Vitest suites for the helpers, the tools (through a real MCP client), the HTTP handler and the setup script |
 
 Don't add a `build` script to `package.json`. On Vercel's "Other" preset, a `build` script makes Vercel look for a static `public/` folder, and the deploy fails.

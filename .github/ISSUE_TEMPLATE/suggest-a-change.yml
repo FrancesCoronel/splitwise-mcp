@@ -1,0 +1,19 @@
+name: Suggest a change
+description: A new tool, a new option, or a different default 💡
+title: "Suggestion: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The Splitwise task the current tools don't cover.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you change?
+      description: For a new write tool, say what it changes in Splitwise and whether it can be undone.
+    validations:
+      required: true
