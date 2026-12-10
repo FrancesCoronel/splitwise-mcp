@@ -55,7 +55,7 @@ describe("access key", () => {
 describe("SPLITWISE_ALLOW_WRITES", () => {
   it("hides the write tools by default", async () => {
     const names = await toolNames(await rpc("tools/list"));
-    expect(names).toEqual(["whoami", "get_balances", "list_groups", "list_expenses", "get_expense"]);
+    expect(names).toEqual(["whoami", "get_balances", "list_groups", "list_expenses", "find_person", "get_expense"]);
   });
 
   it.each(["true", "1", "yes", "TRUE"])("enables the write tools when set to %s", async (v) => {

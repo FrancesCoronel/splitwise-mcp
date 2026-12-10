@@ -84,6 +84,14 @@ Paste this into Claude Code, Codex, Gemini CLI or another coding agent that can 
 
 The agent follows [`AGENTS.md`](AGENTS.md). It asks for your Splitwise key, runs the setup script and checks the endpoint. Where it can (Claude Code, Gemini CLI), it also adds the connector for you.
 
+### Option 4: From your phone, with the Vercel MCP
+
+No terminal needed. Use the [Deploy button](#option-1-deploy-button) in your phone's browser, then connect Vercel's official MCP server (`https://mcp.vercel.com`, signs in with OAuth) to Claude or ChatGPT and ask:
+
+> Check my splitwise-mcp Vercel project: is the latest production deployment ready, which env vars are set, and are there any runtime errors?
+
+With the Vercel MCP your AI can check deployments, read logs, and set the config variable `SPLITWISE_ALLOW_WRITES` (⚙️ config). Enter the two confidential variables yourself in the Deploy form or the Vercel dashboard, not through chat, so they never pass through the conversation. See [Vercel MCP docs](https://vercel.com/docs/agent-resources/vercel-mcp).
+
 ## Connect your AI client
 
 Use the connector URL `https://<your-project>.vercel.app/api/mcp?key=<MCP_ACCESS_KEY>`.
@@ -101,7 +109,7 @@ We haven't checked whether the Gemini app (gemini.google.com) accepts custom MCP
 ## How it works
 
 <p align="center">
-  <img src="docs/assets/architecture.png" width="620" alt="Architecture. Your AI client (Claude, ChatGPT, Claude Code or Gemini CLI) calls one HTTPS endpoint with an access key in the URL or a Bearer header. Inside your Vercel project on the free Hobby plan, the /api/mcp function checks the access key (32+ characters, timing-safe; a bad key gets 401 or 500 and stops there), runs the MCP tools (5 read, always on; 4 write, opt-in) and validates amounts in cents with shares equal to the cost. Environment variables: SPLITWISE_API_KEY and MCP_ACCESS_KEY are confidential, SPLITWISE_ALLOW_WRITES is config. The function then calls the Splitwise API v3.0 with your API key, which needs Splitwise Pro; errors sent with HTTP 200 come back as errors.">
+  <img src="docs/assets/architecture.png" width="620" alt="Architecture. Your AI client (Claude, ChatGPT, Claude Code or Gemini CLI) calls one HTTPS endpoint with an access key in the URL or a Bearer header. Inside your Vercel project on the free Hobby plan, the /api/mcp function checks the access key (32+ characters, timing-safe; a bad key gets 401 or 500 and stops there), runs the MCP tools (read tools always on, write tools opt-in) and validates amounts in cents with shares equal to the cost. Environment variables: SPLITWISE_API_KEY and MCP_ACCESS_KEY are confidential, SPLITWISE_ALLOW_WRITES is config. The function then calls the Splitwise API v3.0 with your API key, which needs Splitwise Pro; errors sent with HTTP 200 come back as errors.">
 </p>
 
 1. **Your AI client** calls one HTTPS endpoint on your own Vercel project. Claude and ChatGPT connectors pass the access key in the URL; clients that can send headers use `Authorization: Bearer`.
@@ -149,6 +157,7 @@ If you want group or friend management, or Splitwise OAuth, look at trustxai or 
 | `get_balances` | Who owes you and who you owe, per person, per group, with totals |
 | `list_groups` | Each group with your net balance and the debts involving you |
 | `list_expenses` | Expense history, filterable by date, friend or group |
+| `find_person` | Find a friend or group member by name or email: their user id, your balance with them, shared groups |
 | `get_expense` | Full detail for one expense (shares, notes, receipt) |
 | `whoami` | The Splitwise account in use, and whether writes are enabled |
 
@@ -160,6 +169,12 @@ If you want group or friend management, or Splitwise OAuth, look at trustxai or 
 | `create_payment` | Record a settle-up payment from one person to another | not read-only, not idempotent |
 | `update_expense` | Change fields on an existing expense or payment (only the ones you pass) | not read-only, destructive |
 | `delete_expense` | Delete an expense or payment | not read-only, destructive |
+| `create_group` | Create a group (apartment, trip, household) and add people by user id or email | not read-only, not idempotent |
+| `add_to_group` | Add someone to a group, by user id or email | not read-only |
+| `remove_from_group` | Remove someone from a group (Splitwise refuses if they still owe or are owed) | not read-only, destructive |
+| `add_friend` | Add a friend by email | not read-only, not idempotent |
+
+Adding someone by email (`create_group`, `add_to_group`, `add_friend`) makes Splitwise email them an invite, so your AI should confirm with you first.
 
 The write tools return the expense in the same shape `list_expenses` uses:
 `id, date, description, cost, currency, payment, category, group_id, paid_by, my_share, i_paid, net_for_me, people`.
@@ -277,10 +292,11 @@ After changing an env var in Vercel, redeploy for it to take effect: Deployments
 - **The connector URL is a password.** Anyone with it can use every enabled tool on your Splitwise account. Don't paste it in shared chats or commit it.
 - **The key appears in request logs.** Claude.ai and ChatGPT connectors can't send custom headers, so the key travels in the query string. Your Vercel request logs can show it to anyone with access to your Vercel project. Clients that can send headers should use `Authorization: Bearer` instead.
 - **Prompt injection.** Expense descriptions and notes are written by whoever adds them, including friends, and they are passed to the model. Someone could write instructions into a description. With writes enabled, set the write tools to **Ask before use** (or "always ask") in your client, so you approve every change. Use a read-only server if you only need balances.
+- **Audit log.** Every write attempt (create, payment, update, delete) logs one line in your Vercel logs, tagged `"audit":"splitwise_write"`, with the tool, whether it worked, the expense id and, for updates, which fields changed. It leaves out amounts, descriptions, names and keys. Search your Vercel project's Logs for `splitwise_write` to see what your AI changed.
 - **The Splitwise API key** only lives in Vercel env vars, and the server never sends it back to clients.
 - **To revoke access**, change `MCP_ACCESS_KEY` in Vercel and redeploy, or delete the app at https://secure.splitwise.com/apps to kill the Splitwise key itself.
 
-Found a vulnerability? Please open a private security advisory on GitHub (Security → Report a vulnerability) instead of a public issue.
+Found a vulnerability? See [SECURITY.md](SECURITY.md): please report it privately (Security → Report a vulnerability), not in a public issue.
 
 ## Development
 

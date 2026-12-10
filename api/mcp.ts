@@ -9,7 +9,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
 import {
-  REPEAT_INTERVALS, firstExpense, flattenUsers, fullName, money, normalizeExpense, num, paymentShares, sw, swPost, validateShares, type Money, type Share,
+  REPEAT_INTERVALS, audit, changedFields, firstExpense, flattenUsers, fullName, money, normalizeExpense, num, paymentShares, sw, swPost, validateShares, type Money, type Share,
 } from "../lib/splitwise.js";
 
 const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
@@ -23,7 +23,7 @@ const CHANGE = { readOnlyHint: false, destructiveHint: true, idempotentHint: tru
 
 const usersSchema = z
   .array(z.object({
-    user_id: z.number().int().describe("Splitwise user id (yours from whoami; friends' from get_balances or list_groups)"),
+    user_id: z.number().int().describe("Splitwise user id (yours from whoami; friends' from find_person, get_balances or list_groups)"),
     paid_share: z.string().describe('How much this person paid, e.g. "60.00" ("0.00" if nothing)'),
     owed_share: z.string().describe('How much of the cost this person is responsible for, e.g. "30.00"'),
   }))
@@ -35,7 +35,7 @@ function addTotals(acc: Record<string, number>, list: Money[]) {
 }
 
 export function buildServer() {
-  const server = new McpServer({ name: "splitwise", version: "1.2.0" });
+  const server = new McpServer({ name: "splitwise", version: "1.3.0" });
 
   server.registerTool(
     "whoami",
@@ -99,21 +99,29 @@ export function buildServer() {
     "list_groups",
     {
       title: "Splitwise groups",
-      description: "All groups with my net balance in each and the simplified debts that involve me.",
-      inputSchema: {},
+      description:
+        "Groups with my net balance in each and the simplified debts that involve me (people by name, with their user_id). " +
+        "Groups where money is owed come first, then the rest by most recent activity. " +
+        "Settled groups are included by default because you need their group_id to add new expenses (e.g. a rent group); pass active_only: true to see only groups with money owed.",
+      inputSchema: {
+        active_only: z.boolean().optional().describe("Only groups where I owe or am owed money (default false)"),
+      },
       annotations: RO,
     },
-    async () => {
+    async ({ active_only }) => {
       try {
-        const [{ user }, { groups }] = await Promise.all([sw("/get_current_user"), sw("/get_groups")]);
+        const [{ user }, { groups }, { friends }] = await Promise.all([sw("/get_current_user"), sw("/get_groups"), sw("/get_friends")]);
+        // Non-group debts (group 0) list only me as a member, so resolve people from my friends too.
+        const people = new Map<number, string>((friends ?? []).map((f: any) => [f.id, fullName(f)]));
+        for (const g of groups) for (const m of g.members ?? []) people.set(m.id, fullName(m));
+        const who = (id: number) => ({ person: people.get(id) ?? `user ${id}`, user_id: id });
         const out = groups.map((g: any) => {
-          const names = new Map<number, string>((g.members ?? []).map((m: any) => [m.id, fullName(m)]));
           const me = (g.members ?? []).find((m: any) => m.id === user.id);
           const debts = (g.simplified_debts?.length ? g.simplified_debts : g.original_debts ?? [])
             .filter((d: any) => d.from === user.id || d.to === user.id)
             .map((d: any) => d.to === user.id
-              ? { direction: "owes_me", person: names.get(d.from) ?? d.from, amount: num(d.amount), currency: d.currency_code }
-              : { direction: "i_owe", person: names.get(d.to) ?? d.to, amount: num(d.amount), currency: d.currency_code });
+              ? { direction: "owes_me", ...who(d.from), amount: num(d.amount), currency: d.currency_code }
+              : { direction: "i_owe", ...who(d.to), amount: num(d.amount), currency: d.currency_code });
           return {
             group_id: g.id,
             name: g.id === 0 ? "Non-group expenses" : g.name,
@@ -123,7 +131,10 @@ export function buildServer() {
             updated_at: g.updated_at,
           };
         });
-        return json(out);
+        const active = (g: any) => g.my_balance.length > 0 || g.debts_involving_me.length > 0;
+        const byRecent = (a: any, b: any) => String(b.updated_at ?? "").localeCompare(String(a.updated_at ?? ""));
+        const sorted = [...out.filter(active).sort(byRecent), ...out.filter((g: any) => !active(g)).sort(byRecent)];
+        return json(active_only ? sorted.filter(active) : sorted);
       } catch (e) { return fail(e); }
     },
   );
@@ -158,6 +169,46 @@ export function buildServer() {
           .filter((x: any) => !x.deleted_at && (a.include_payments !== false || !x.payment))
           .map((x: any) => normalizeExpense(x, user.id));
         return json({ count: rows.length, next_offset: expenses.length === (a.limit ?? 50) ? (a.offset ?? 0) + (a.limit ?? 50) : null, expenses: rows });
+      } catch (e) { return fail(e); }
+    },
+  );
+
+  server.registerTool(
+    "find_person",
+    {
+      title: "Find a Splitwise friend",
+      description:
+        "Look up people by name or email among my Splitwise friends and group members, to get the user_id that create_expense, " +
+        "create_payment and the group tools need (e.g. \"pay Jose for this week's walks\" -> find_person \"Jose\" -> create_payment). " +
+        "Returns each match's user_id, name, email, my balance with them (positive = they owe me) and the groups we share.",
+      inputSchema: { query: z.string().min(1).describe("Part of a first name, last name or email, case-insensitive") },
+      annotations: RO,
+    },
+    async ({ query }) => {
+      try {
+        const [{ user }, { friends }, { groups }] = await Promise.all([sw("/get_current_user"), sw("/get_friends"), sw("/get_groups")]);
+        const q = query.trim().toLowerCase();
+        const people = new Map<number, any>();
+        for (const f of friends ?? []) people.set(f.id, { ...f, groups: new Set<string>() });
+        for (const g of groups ?? []) {
+          if (g.id === 0) continue;
+          for (const m of g.members ?? []) {
+            if (m.id === user.id) continue;
+            if (!people.has(m.id)) people.set(m.id, { ...m, balance: [], groups: new Set<string>() });
+            people.get(m.id).groups.add(g.name);
+          }
+        }
+        const matches = [...people.values()]
+          .filter((p) => [fullName(p), p.email ?? ""].some((t) => t.toLowerCase().includes(q)))
+          .map((p) => ({
+            user_id: p.id,
+            name: fullName(p),
+            email: p.email ?? null,
+            balance: (p.balance ?? []).filter((b: Money) => num(b.amount) !== 0).map((b: Money) => ({ currency: b.currency_code, amount: num(b.amount) })),
+            shared_groups: [...p.groups],
+          }))
+          .sort((a, b) => a.name.localeCompare(b.name));
+        return json({ query, count: matches.length, people: matches });
       } catch (e) { return fail(e); }
     },
   );
@@ -231,8 +282,10 @@ export function buildServer() {
             ...(a.split_equally ? { split_equally: true } : flattenUsers(a.users as Share[])),
           }),
         ]);
-        return json(normalizeExpense(firstExpense(res, path), user.id));
-      } catch (e) { return fail(e); }
+        const x = firstExpense(res, path);
+        audit({ tool: "create_expense", ok: true, expense_id: x.id });
+        return json(normalizeExpense(x, user.id));
+      } catch (e) { audit({ tool: "create_expense", ok: false, error: (e as Error).message }); return fail(e); }
     },
   );
 
@@ -266,8 +319,10 @@ export function buildServer() {
           payment: true, cost: amount, description: a.description ?? "Payment", date: a.date,
           currency_code: a.currency_code ?? "USD", group_id: a.group_id ?? 0, ...flattenUsers(shares),
         });
-        return json(normalizeExpense(firstExpense(res, path), user.id));
-      } catch (e) { return fail(e); }
+        const x = firstExpense(res, path);
+        audit({ tool: "create_payment", ok: true, expense_id: x.id });
+        return json(normalizeExpense(x, user.id));
+      } catch (e) { audit({ tool: "create_payment", ok: false, error: (e as Error).message }); return fail(e); }
     },
   );
 
@@ -310,8 +365,10 @@ export function buildServer() {
         if (!Object.keys(params).length) throw new Error("Nothing to update: pass at least one field to change.");
         const path = `/update_expense/${id}`;
         const [{ user }, res] = await Promise.all([sw("/get_current_user"), swPost(path, params)]);
-        return json(normalizeExpense(firstExpense(res, path), user.id));
-      } catch (e) { return fail(e); }
+        const x = firstExpense(res, path);
+        audit({ tool: "update_expense", ok: true, expense_id: x.id, fields: changedFields(params) });
+        return json(normalizeExpense(x, user.id));
+      } catch (e) { audit({ tool: "update_expense", ok: false, expense_id: id, error: (e as Error).message }); return fail(e); }
     },
   );
 
@@ -328,8 +385,125 @@ export function buildServer() {
     async ({ id }) => {
       try {
         await swPost(`/delete_expense/${id}`);
+        audit({ tool: "delete_expense", ok: true, expense_id: id });
         return json({ id, deleted: true });
-      } catch (e) { return fail(e); }
+      } catch (e) { audit({ tool: "delete_expense", ok: false, expense_id: id, error: (e as Error).message }); return fail(e); }
+    },
+  );
+
+  // ---- Group and friend management (also opt-in via SPLITWISE_ALLOW_WRITES) ----
+
+  const personSchema = z
+    .object({
+      user_id: z.number().int().optional().describe("An existing Splitwise user (ids from list_groups, get_balances or find_person)"),
+      email: z.string().email().optional().describe("Invite someone by email instead (Splitwise emails them an invite)"),
+      first_name: z.string().min(1).optional().describe("Needed with email"),
+      last_name: z.string().optional(),
+    })
+    .refine((p) => p.user_id !== undefined || (p.email && p.first_name), { message: "Give a user_id, or an email with a first_name" });
+
+  const personParams = (prefix: string, p: { user_id?: number; email?: string; first_name?: string; last_name?: string }) =>
+    p.user_id !== undefined
+      ? { [`${prefix}user_id`]: p.user_id }
+      : { [`${prefix}email`]: p.email, [`${prefix}first_name`]: p.first_name, [`${prefix}last_name`]: p.last_name };
+
+  const groupOut = (g: any) => ({
+    group_id: g.id,
+    name: g.name,
+    type: g.group_type ?? null,
+    members: (g.members ?? []).map((m: any) => ({ user_id: m.id, name: fullName(m) })),
+  });
+
+  server.registerTool(
+    "create_group",
+    {
+      title: "Create a Splitwise group",
+      description:
+        "Create a new group (an apartment, a trip, a household) and optionally add people to it. You are added automatically. " +
+        "Adding someone by email makes Splitwise send them an invite, so confirm with the user first. Returns the group with its group_id.",
+      inputSchema: {
+        name: z.string().min(1).max(100).describe('e.g. "Apartment 3B" or "Puerto Rico trip"'),
+        type: z.enum(["apartment", "house", "trip", "other"]).optional().describe("Default other"),
+        simplify_debts: z.boolean().optional().describe("Let Splitwise simplify debts in this group (default true)"),
+        members: z.array(personSchema).max(50).optional().describe("People to add besides you"),
+      },
+      annotations: CREATE,
+    },
+    async ({ name, type, simplify_debts, members }) => {
+      try {
+        const params: Record<string, string | number | boolean | undefined> = {
+          name, group_type: type ?? "other", simplify_by_default: simplify_debts ?? true,
+        };
+        (members ?? []).forEach((m, i) => Object.assign(params, personParams(`users__${i}__`, m)));
+        const res = await swPost("/create_group", params);
+        if (!res.group) throw new Error("Splitwise returned no group from /create_group.");
+        audit({ tool: "create_group", ok: true, group_id: res.group.id });
+        return json(groupOut(res.group));
+      } catch (e) { audit({ tool: "create_group", ok: false, error: (e as Error).message }); return fail(e); }
+    },
+  );
+
+  server.registerTool(
+    "add_to_group",
+    {
+      title: "Add someone to a Splitwise group",
+      description:
+        "Add one person to an existing group (group ids from list_groups), by user_id or by email. " +
+        "Adding by email makes Splitwise send them an invite, so confirm with the user first.",
+      inputSchema: { group_id: z.number().int().positive(), person: personSchema },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async ({ group_id, person }) => {
+      try {
+        const res = await swPost("/add_user_to_group", { group_id, ...personParams("", person) });
+        const u = res.user ?? {};
+        audit({ tool: "add_to_group", ok: true, group_id, user_id: u.id ?? person.user_id });
+        return json({ group_id, added: { user_id: u.id ?? person.user_id ?? null, name: u.id ? fullName(u) : person.first_name ?? null } });
+      } catch (e) { audit({ tool: "add_to_group", ok: false, group_id, error: (e as Error).message }); return fail(e); }
+    },
+  );
+
+  server.registerTool(
+    "remove_from_group",
+    {
+      title: "Remove someone from a Splitwise group",
+      description:
+        "Remove one person from a group. Splitwise refuses if they still have a non-zero balance in that group; settle up first. " +
+        "Confirm with the user before calling.",
+      inputSchema: { group_id: z.number().int().positive(), user_id: z.number().int() },
+      annotations: CHANGE,
+    },
+    async ({ group_id, user_id }) => {
+      try {
+        await swPost("/remove_user_from_group", { group_id, user_id });
+        audit({ tool: "remove_from_group", ok: true, group_id, user_id });
+        return json({ group_id, removed_user_id: user_id });
+      } catch (e) { audit({ tool: "remove_from_group", ok: false, group_id, user_id, error: (e as Error).message }); return fail(e); }
+    },
+  );
+
+  server.registerTool(
+    "add_friend",
+    {
+      title: "Add a Splitwise friend",
+      description:
+        "Add a friend by email so you can split expenses with them outside a group. " +
+        "If they aren't on Splitwise yet, Splitwise emails them an invite, so confirm with the user first. Returns their user_id.",
+      inputSchema: {
+        email: z.string().email(),
+        first_name: z.string().min(1),
+        last_name: z.string().optional(),
+      },
+      annotations: CREATE,
+    },
+    async ({ email, first_name, last_name }) => {
+      try {
+        const res = await swPost("/create_friend", { user_email: email, user_first_name: first_name, user_last_name: last_name });
+        const f = res.friend;
+        if (!f) throw new Error("Splitwise returned no friend from /create_friend.");
+        audit({ tool: "add_friend", ok: true, user_id: f.id });
+        return json({ user_id: f.id, name: fullName(f), email: f.email ?? email });
+      } catch (e) { audit({ tool: "add_friend", ok: false, error: (e as Error).message }); return fail(e); }
     },
   );
 
