@@ -23,7 +23,7 @@ const CHANGE = { readOnlyHint: false, destructiveHint: true, idempotentHint: tru
 
 const usersSchema = z
   .array(z.object({
-    user_id: z.number().int().describe("Splitwise user id (yours from whoami; friends' from get_balances or list_groups)"),
+    user_id: z.number().int().describe("Splitwise user id (yours from whoami; friends' from find_person, get_balances or list_groups)"),
     paid_share: z.string().describe('How much this person paid, e.g. "60.00" ("0.00" if nothing)'),
     owed_share: z.string().describe('How much of the cost this person is responsible for, e.g. "30.00"'),
   }))
@@ -169,6 +169,46 @@ export function buildServer() {
           .filter((x: any) => !x.deleted_at && (a.include_payments !== false || !x.payment))
           .map((x: any) => normalizeExpense(x, user.id));
         return json({ count: rows.length, next_offset: expenses.length === (a.limit ?? 50) ? (a.offset ?? 0) + (a.limit ?? 50) : null, expenses: rows });
+      } catch (e) { return fail(e); }
+    },
+  );
+
+  server.registerTool(
+    "find_person",
+    {
+      title: "Find a Splitwise friend",
+      description:
+        "Look up people by name or email among my Splitwise friends and group members, to get the user_id that create_expense, " +
+        "create_payment and the group tools need (e.g. \"pay Jose for this week's walks\" -> find_person \"Jose\" -> create_payment). " +
+        "Returns each match's user_id, name, email, my balance with them (positive = they owe me) and the groups we share.",
+      inputSchema: { query: z.string().min(1).describe("Part of a first name, last name or email, case-insensitive") },
+      annotations: RO,
+    },
+    async ({ query }) => {
+      try {
+        const [{ user }, { friends }, { groups }] = await Promise.all([sw("/get_current_user"), sw("/get_friends"), sw("/get_groups")]);
+        const q = query.trim().toLowerCase();
+        const people = new Map<number, any>();
+        for (const f of friends ?? []) people.set(f.id, { ...f, groups: new Set<string>() });
+        for (const g of groups ?? []) {
+          if (g.id === 0) continue;
+          for (const m of g.members ?? []) {
+            if (m.id === user.id) continue;
+            if (!people.has(m.id)) people.set(m.id, { ...m, balance: [], groups: new Set<string>() });
+            people.get(m.id).groups.add(g.name);
+          }
+        }
+        const matches = [...people.values()]
+          .filter((p) => [fullName(p), p.email ?? ""].some((t) => t.toLowerCase().includes(q)))
+          .map((p) => ({
+            user_id: p.id,
+            name: fullName(p),
+            email: p.email ?? null,
+            balance: (p.balance ?? []).filter((b: Money) => num(b.amount) !== 0).map((b: Money) => ({ currency: b.currency_code, amount: num(b.amount) })),
+            shared_groups: [...p.groups],
+          }))
+          .sort((a, b) => a.name.localeCompare(b.name));
+        return json({ query, count: matches.length, people: matches });
       } catch (e) { return fail(e); }
     },
   );
