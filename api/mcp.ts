@@ -99,21 +99,29 @@ export function buildServer() {
     "list_groups",
     {
       title: "Splitwise groups",
-      description: "All groups with my net balance in each and the simplified debts that involve me.",
-      inputSchema: {},
+      description:
+        "Groups with my net balance in each and the simplified debts that involve me (people by name, with their user_id). " +
+        "Groups where money is owed come first, then the rest by most recent activity. " +
+        "Settled groups are included by default because you need their group_id to add new expenses (e.g. a rent group); pass active_only: true to see only groups with money owed.",
+      inputSchema: {
+        active_only: z.boolean().optional().describe("Only groups where I owe or am owed money (default false)"),
+      },
       annotations: RO,
     },
-    async () => {
+    async ({ active_only }) => {
       try {
-        const [{ user }, { groups }] = await Promise.all([sw("/get_current_user"), sw("/get_groups")]);
+        const [{ user }, { groups }, { friends }] = await Promise.all([sw("/get_current_user"), sw("/get_groups"), sw("/get_friends")]);
+        // Non-group debts (group 0) list only me as a member, so resolve people from my friends too.
+        const people = new Map<number, string>((friends ?? []).map((f: any) => [f.id, fullName(f)]));
+        for (const g of groups) for (const m of g.members ?? []) people.set(m.id, fullName(m));
+        const who = (id: number) => ({ person: people.get(id) ?? `user ${id}`, user_id: id });
         const out = groups.map((g: any) => {
-          const names = new Map<number, string>((g.members ?? []).map((m: any) => [m.id, fullName(m)]));
           const me = (g.members ?? []).find((m: any) => m.id === user.id);
           const debts = (g.simplified_debts?.length ? g.simplified_debts : g.original_debts ?? [])
             .filter((d: any) => d.from === user.id || d.to === user.id)
             .map((d: any) => d.to === user.id
-              ? { direction: "owes_me", person: names.get(d.from) ?? d.from, amount: num(d.amount), currency: d.currency_code }
-              : { direction: "i_owe", person: names.get(d.to) ?? d.to, amount: num(d.amount), currency: d.currency_code });
+              ? { direction: "owes_me", ...who(d.from), amount: num(d.amount), currency: d.currency_code }
+              : { direction: "i_owe", ...who(d.to), amount: num(d.amount), currency: d.currency_code });
           return {
             group_id: g.id,
             name: g.id === 0 ? "Non-group expenses" : g.name,
@@ -123,7 +131,10 @@ export function buildServer() {
             updated_at: g.updated_at,
           };
         });
-        return json(out);
+        const active = (g: any) => g.my_balance.length > 0 || g.debts_involving_me.length > 0;
+        const byRecent = (a: any, b: any) => String(b.updated_at ?? "").localeCompare(String(a.updated_at ?? ""));
+        const sorted = [...out.filter(active).sort(byRecent), ...out.filter((g: any) => !active(g)).sort(byRecent)];
+        return json(active_only ? sorted.filter(active) : sorted);
       } catch (e) { return fail(e); }
     },
   );
