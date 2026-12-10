@@ -5,6 +5,8 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [1.3.0] - 2026-12-10
 
 ### Added
+- Group and friend management (opt-in writes): `create_group`, `add_to_group`, `remove_from_group` and `add_friend`. Adding someone by email sends a Splitwise invite. ([#15](https://github.com/FrancesCoronel/splitwise-mcp/pull/15))
+- `find_person`: look up a friend's `user_id` and balance by name or email. ([#14](https://github.com/FrancesCoronel/splitwise-mcp/pull/14))
 - Repeating expenses: `create_expense` and `update_expense` take an optional `repeat_interval` (`weekly`, `fortnightly`, `monthly`, `yearly`, or `never` to stop). Repeating expenses come back with `repeat_interval` and `next_repeat`. ([#6](https://github.com/FrancesCoronel/splitwise-mcp/pull/6))
 
 ### Changed
@@ -13,6 +15,10 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - CI runs the typecheck and tests on every push and pull request. ([#5](https://github.com/FrancesCoronel/splitwise-mcp/pull/5))
 - Docs: set up and verify from a phone with the Vercel MCP server. ([#10](https://github.com/FrancesCoronel/splitwise-mcp/pull/10))
 - Versioned releases with a CHANGELOG. ([#8](https://github.com/FrancesCoronel/splitwise-mcp/pull/8))
+
+### Security
+- Every write attempt logs one audit line in Vercel's logs (`splitwise_write`), with ids only: no amounts, descriptions, names, emails or keys. ([#12](https://github.com/FrancesCoronel/splitwise-mcp/pull/12), [#15](https://github.com/FrancesCoronel/splitwise-mcp/pull/15))
+- `SECURITY.md` with private vulnerability reporting, and Dependabot for npm and GitHub Actions. ([#13](https://github.com/FrancesCoronel/splitwise-mcp/pull/13))
 
 ## [1.2.0] - 2026-12-10
 
