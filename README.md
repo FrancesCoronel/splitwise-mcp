@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/hero.svg" alt="Splitwise MCP: your Splitwise inside Claude, ChatGPT and Gemini. A chat asks to split a $90 dinner three ways, and the expense is logged with Ana and Ben each owing $30." width="100%">
+  <img src="docs/assets/hero.png" alt="Splitwise MCP: your Splitwise inside Claude, ChatGPT and Gemini. A chat asks to split a $90 dinner at Nopa three ways, and the expense is logged with Ana and Ben each owing $30." width="100%">
 </p>
 
 <p align="center">
@@ -8,8 +8,8 @@
 
 <p align="center">
   <a href="https://github.com/FrancesCoronel/splitwise-mcp/actions/workflows/ci.yml"><img src="https://github.com/FrancesCoronel/splitwise-mcp/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2FD4A3" alt="MIT license"></a>
-  <img src="https://img.shields.io/badge/MCP-Streamable%20HTTP-0E3B33" alt="MCP Streamable HTTP">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ca2e55" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/MCP-Streamable%20HTTP-253137" alt="MCP Streamable HTTP">
   <img src="https://img.shields.io/badge/runs%20on-Vercel-000000?logo=vercel" alt="Runs on Vercel">
   <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
 </p>
@@ -96,6 +96,22 @@ We haven't checked whether the Gemini app (gemini.google.com) accepts custom MCP
 ## How it works
 
 ```mermaid
+---
+config:
+  theme: base
+  fontFamily: "'Latina Essential', 'Avenir Next', 'Segoe UI', -apple-system, system-ui, Helvetica, Arial, sans-serif"
+  themeVariables:
+    fontSize: "15px"
+    primaryColor: "#f6f2f0"
+    primaryTextColor: "#253137"
+    primaryBorderColor: "#d4cac4"
+    lineColor: "#767676"
+    clusterBkg: "#f6f2f0"
+    clusterBorder: "#dacec8"
+    titleColor: "#253137"
+    edgeLabelBackground: "#ffffff"
+    tertiaryColor: "#ffffff"
+---
 flowchart TB
   clients["💬 <b>Your AI client</b><br/>Claude · ChatGPT · Claude Code · Gemini CLI"]
 
@@ -119,14 +135,16 @@ flowchart TB
   check -->|"your API key"| splitwise
   env -.-> vercel
 
-  classDef secret fill:#0E3B33,stroke:#2FD4A3,color:#ffffff
-  classDef ext fill:#E3F7F0,stroke:#0E8A6A,color:#10231F
-  classDef bad fill:#FDECEC,stroke:#D64545,color:#5A1010
-  classDef client fill:#EEF2FF,stroke:#6366F1,color:#1E1B4B
+  classDef secret fill:#0c474f,stroke:#95c753,color:#ffffff
+  classDef ext fill:#253137,stroke:#253137,color:#ffffff
+  classDef bad fill:#f4d5dd,stroke:#9e2b25,color:#9e2b25
+  classDef client fill:#dacec8,stroke:#253137,color:#253137
+  classDef gate fill:#ffffff,stroke:#ca2e55,stroke-width:2px,color:#253137
   class env secret
   class splitwise ext
   class deny bad
   class clients client
+  class auth gate
 ```
 
 1. **Your AI client** calls one HTTPS endpoint on your own Vercel project. Claude and ChatGPT connectors pass the access key in the URL; clients that can send headers use `Authorization: Bearer`.
@@ -139,9 +157,30 @@ The function is stateless: each request gets a fresh server, so it scales to zer
 ### What a request looks like
 
 ```mermaid
+---
+config:
+  theme: base
+  fontFamily: "'Latina Essential', 'Avenir Next', 'Segoe UI', -apple-system, system-ui, Helvetica, Arial, sans-serif"
+  themeVariables:
+    fontSize: "15px"
+    actorBkg: "#253137"
+    actorBorder: "#3a474d"
+    actorTextColor: "#ffffff"
+    actorLineColor: "#767676"
+    signalColor: "#767676"
+    signalTextColor: "#767676"
+    noteBkgColor: "#dacec8"
+    noteTextColor: "#253137"
+    noteBorderColor: "#d4cac4"
+    labelBoxBkgColor: "#ca2e55"
+    labelBoxBorderColor: "#ca2e55"
+    labelTextColor: "#ffffff"
+    loopTextColor: "#767676"
+    sequenceNumberColor: "#ffffff"
+---
 sequenceDiagram
   autonumber
-  actor You
+  participant You
   participant AI as AI client
   participant MCP as Splitwise MCP
   participant SW as Splitwise
@@ -318,7 +357,7 @@ npm run typecheck  # tsc over api/, lib/ and test/
 | `api/mcp.ts` | The Vercel Function: endpoint auth and tool registration |
 | `lib/splitwise.ts` | Splitwise client, validation and normalization helpers (outside `api/` so Vercel doesn't deploy it as its own function) |
 | `scripts/setup.mjs` | The one-command deploy |
-| `docs/assets/` | `hero.svg` (README banner) and `social-preview.png` (upload under GitHub → Settings → General → Social preview) |
+| `docs/assets/` | `hero.png` (README banner, 2560×1280) and `social-preview.png` (upload under GitHub → Settings → General → Social preview). Both use the Frances Coronel design system: Latina Essential, dark teal `#253137`, raspberry `#ca2e55`. The font is licensed, so it's baked into the images and not committed. |
 | `.github/workflows/ci.yml` | Runs the typecheck and tests on every push and PR |
 | `test/` | Vitest suites for the helpers, the tools (through a real MCP client), the HTTP handler and the setup script |
 
