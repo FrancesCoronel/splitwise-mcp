@@ -115,6 +115,25 @@ Rules:
 ## C. Release a version
 
 1. In one PR, bump `version` in `package.json` and `api/mcp.ts` (a test checks they match), run `npm install --package-lock-only`, and add a `## [x.y.z] - YYYY-MM-DD` section at the top of `CHANGELOG.md` (plus its link at the bottom). Use semver: a new tool or option is a minor bump, a fix is a patch.
-2. After it merges, publish the release. Easiest: GitHub → **Actions** → **Release** → **Run workflow** on `main` (works from the GitHub mobile app too); it releases the version in `package.json` and refuses if that version is already released. Or: Releases → Draft a new release → create tag `vX.Y.Z` on `main` → Publish. Or push the tag: `git tag vX.Y.Z <sha> && git push origin vX.Y.Z`. Some agent sessions can't push tags, create releases or run workflows; then ask the user to tap Run workflow.
+2. After it merges, publish the release. With the GitHub CLI logged in as the repo owner, do it yourself: `gh workflow run release.yml --repo FrancesCoronel/splitwise-mcp --ref main`, then `gh run watch` to follow it. It releases the version in `package.json` and refuses if that version is already released. Without a terminal, the owner can tap GitHub → **Actions** → **Release** → **Run workflow** on `main`, which also works in the GitHub mobile app.
 3. `.github/workflows/release.yml` runs the checks, confirms the tag matches `package.json`, and sets the release notes to that version's CHANGELOG section.
+
+## D. One-time repo setup
+
+An agent with a normal `gh` login (a terminal on the owner's computer, Claude Code or Codex running locally, or a CI job with an admin token) can do all of this:
+
+```sh
+R=FrancesCoronel/splitwise-mcp
+gh repo edit $R \
+  --description "Remote MCP server for Splitwise: check balances, log expenses and settle up from Claude, ChatGPT or Gemini. One-click deploy to Vercel." \
+  --add-topic mcp,mcp-server,model-context-protocol,splitwise,claude,chatgpt,gemini,vercel,typescript,personal-finance,expense-tracker
+gh api -X PUT repos/$R/private-vulnerability-reporting
+gh api -X PUT repos/$R/vulnerability-alerts
+gh api -X PUT repos/$R/automated-security-fixes
+gh repo edit $R --enable-secret-scanning --enable-secret-scanning-push-protection
+```
+
+Only the social preview image has no API. Upload `docs/assets/social-preview.png` under Settings → General → Social preview.
+
+**Sandboxed sessions are the exception.** Some hosted agent sessions reach GitHub through a proxy that allows code and pull requests but blocks releases, tags, workflow runs and repo settings. You'll see HTTP 403 "not permitted through this proxy" or a dropped connection. That limit comes from the session, not the repo or `gh`. Don't work around it. Give the owner the exact command or tap path above instead.
 
