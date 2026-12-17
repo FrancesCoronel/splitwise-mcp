@@ -2,10 +2,10 @@
 
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.4.0] - 2026-12-17
 
 ### Added
-- More group and friend management (opt-in writes): `delete_group`, `restore_group`, `add_friends` (up to 20 at once) and `remove_friend`.
+- More group and friend management (opt-in writes): `delete_group`, `restore_group`, `add_friends` (up to 20 at once) and `remove_friend`. ([#33](https://github.com/FrancesCoronel/splitwise-mcp/pull/33))
 
 ## [1.3.0] - 2026-12-10
 
@@ -41,6 +41,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ### Added
 - Read-only remote MCP server on Vercel: `get_balances`, `list_groups`, `list_expenses`, `get_expense` and `whoami`.
 
+[1.4.0]: https://github.com/FrancesCoronel/splitwise-mcp/releases/tag/v1.4.0
 [1.3.0]: https://github.com/FrancesCoronel/splitwise-mcp/releases/tag/v1.3.0
 [1.2.0]: https://github.com/FrancesCoronel/splitwise-mcp/releases/tag/v1.2.0
 [1.0.0]: https://github.com/FrancesCoronel/splitwise-mcp/releases/tag/v1.0.0
