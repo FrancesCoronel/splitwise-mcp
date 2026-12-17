@@ -483,6 +483,44 @@ export function buildServer() {
   );
 
   server.registerTool(
+    "delete_group",
+    {
+      title: "Delete a Splitwise group",
+      description:
+        "Delete a whole group by id (ids from list_groups) for every member. Splitwise says this destroys the group's expenses too. " +
+        "Always confirm with the user before calling, naming the group and how many expenses it has. restore_group may bring it back, but don't count on it.",
+      inputSchema: { group_id: z.number().int().positive().describe("Group id (from list_groups)") },
+      annotations: CHANGE,
+    },
+    async ({ group_id }) => {
+      try {
+        await swPost(`/delete_group/${group_id}`);
+        audit({ tool: "delete_group", ok: true, group_id });
+        return json({ group_id, deleted: true });
+      } catch (e) { audit({ tool: "delete_group", ok: false, group_id, error: (e as Error).message }); return fail(e); }
+    },
+  );
+
+  server.registerTool(
+    "restore_group",
+    {
+      title: "Restore a deleted Splitwise group",
+      description:
+        "Bring back a group that was deleted (with delete_group or on the Splitwise website), with its expenses. " +
+        "Needs the deleted group's id, e.g. from an earlier delete_group result.",
+      inputSchema: { group_id: z.number().int().positive().describe("Id of the deleted group") },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async ({ group_id }) => {
+      try {
+        await swPost(`/undelete_group/${group_id}`);
+        audit({ tool: "restore_group", ok: true, group_id });
+        return json({ group_id, restored: true });
+      } catch (e) { audit({ tool: "restore_group", ok: false, group_id, error: (e as Error).message }); return fail(e); }
+    },
+  );
+
+  server.registerTool(
     "add_friend",
     {
       title: "Add a Splitwise friend",
@@ -504,6 +542,59 @@ export function buildServer() {
         audit({ tool: "add_friend", ok: true, user_id: f.id });
         return json({ user_id: f.id, name: fullName(f), email: f.email ?? email });
       } catch (e) { audit({ tool: "add_friend", ok: false, error: (e as Error).message }); return fail(e); }
+    },
+  );
+
+  server.registerTool(
+    "add_friends",
+    {
+      title: "Add several Splitwise friends",
+      description:
+        "Add up to 20 friends in one call, by email. Use add_friend for just one. " +
+        "Anyone not on Splitwise yet gets an invite email, so confirm the list with the user first. Returns each friend's user_id.",
+      inputSchema: {
+        friends: z.array(z.object({
+          email: z.string().email(),
+          first_name: z.string().min(1),
+          last_name: z.string().optional(),
+        })).min(1).max(20),
+      },
+      annotations: CREATE,
+    },
+    async ({ friends }) => {
+      try {
+        const params: Record<string, string | undefined> = {};
+        friends.forEach((f, i) => Object.assign(params, {
+          [`users__${i}__email`]: f.email, [`users__${i}__first_name`]: f.first_name, [`users__${i}__last_name`]: f.last_name,
+        }));
+        const res = await swPost("/create_friends", params);
+        const users: any[] = res.users ?? [];
+        if (!users.length) throw new Error("Splitwise returned no friends from /create_friends.");
+        audit({ tool: "add_friends", ok: true, user_ids: users.map((u) => u.id) });
+        return json({ added: users.map((u) => ({ user_id: u.id, name: fullName(u), email: u.email ?? null })) });
+      } catch (e) {
+        audit({ tool: "add_friends", ok: false, error: (e as Error).message });
+        return fail(new Error(`${(e as Error).message} Some friends may still have been added; check with find_person before retrying.`));
+      }
+    },
+  );
+
+  server.registerTool(
+    "remove_friend",
+    {
+      title: "Remove a Splitwise friend",
+      description:
+        "Remove someone from your friends list by user_id (ids from find_person or get_balances). This ends the friendship for you only; " +
+        "shared groups and expenses stay. Confirm with the user before calling, naming the person.",
+      inputSchema: { user_id: z.number().int().positive().describe("The friend's user id") },
+      annotations: CHANGE,
+    },
+    async ({ user_id }) => {
+      try {
+        await swPost(`/delete_friend/${user_id}`);
+        audit({ tool: "remove_friend", ok: true, user_id });
+        return json({ user_id, removed: true });
+      } catch (e) { audit({ tool: "remove_friend", ok: false, user_id, error: (e as Error).message }); return fail(e); }
     },
   );
 

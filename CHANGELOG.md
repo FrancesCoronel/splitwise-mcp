@@ -2,6 +2,11 @@
 
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- More group and friend management (opt-in writes): `delete_group`, `restore_group`, `add_friends` (up to 20 at once) and `remove_friend`.
+
 ## [1.3.0] - 2026-12-10
 
 ### Added
