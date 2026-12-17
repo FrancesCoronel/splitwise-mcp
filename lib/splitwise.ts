@@ -175,7 +175,7 @@ export function firstExpense(res: any, path: string): any {
  * AI changed. It deliberately leaves out amounts, descriptions, names and keys: only the tool,
  * the outcome, the expense/group/user id and which fields an update touched.
  */
-export function audit(event: { tool: string; ok: boolean; expense_id?: number; group_id?: number; user_id?: number; fields?: string[]; error?: string }) {
+export function audit(event: { tool: string; ok: boolean; expense_id?: number; group_id?: number; user_id?: number; user_ids?: number[]; fields?: string[]; error?: string }) {
   const line = { audit: "splitwise_write", at: new Date().toISOString(), ...event };
   if (line.error) line.error = line.error.slice(0, 200);
   console.info(JSON.stringify(line));

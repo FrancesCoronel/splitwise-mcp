@@ -121,16 +121,81 @@ describe("opt-in", () => {
     const [a, b] = InMemoryTransport.createLinkedPair();
     await Promise.all([server.connect(a), client.connect(b)]);
     const names = (await client.listTools()).tools.map((t) => t.name);
-    for (const t of ["create_group", "add_to_group", "remove_from_group", "add_friend"]) expect(names).not.toContain(t);
+    for (const t of ["create_group", "add_to_group", "remove_from_group", "add_friend", "delete_group", "restore_group", "add_friends", "remove_friend"]) expect(names).not.toContain(t);
   });
 
-  it("marks remove_from_group destructive and the rest non-destructive", async () => {
+  it("marks removals and deletes destructive and the rest non-destructive", async () => {
     const server = buildServer();
     const client = new Client({ name: "t", version: "0" });
     const [a, b] = InMemoryTransport.createLinkedPair();
     await Promise.all([server.connect(a), client.connect(b)]);
     const by = Object.fromEntries((await client.listTools()).tools.map((t) => [t.name, t.annotations]));
-    expect(by.remove_from_group).toMatchObject({ readOnlyHint: false, destructiveHint: true });
-    for (const t of ["create_group", "add_to_group", "add_friend"]) expect(by[t]).toMatchObject({ readOnlyHint: false, destructiveHint: false });
+    for (const t of ["remove_from_group", "delete_group", "remove_friend"]) expect(by[t]).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+    for (const t of ["create_group", "add_to_group", "add_friend", "add_friends", "restore_group"]) expect(by[t]).toMatchObject({ readOnlyHint: false, destructiveHint: false });
+  });
+});
+
+describe("delete_group and restore_group", () => {
+  it("deletes a group by id", async () => {
+    routes["/delete_group/99"] = () => ({ success: true, errors: {} });
+    const r = await call("delete_group", { group_id: 99 });
+    expect(r.data).toEqual({ group_id: 99, deleted: true });
+    expect(posts.map((p) => p.path)).toEqual(["/delete_group/99"]);
+  });
+
+  it("reports Splitwise refusing a delete", async () => {
+    routes["/delete_group/99"] = () => ({ success: false, errors: { base: ["You do not have permission"] } });
+    const r = await call("delete_group", { group_id: 99 });
+    expect(r.isError).toBe(true);
+    expect(r.text).toMatch(/permission/);
+  });
+
+  it("rejects a non-positive id without calling Splitwise", async () => {
+    expect((await call("delete_group", { group_id: 0 })).isError).toBe(true);
+    expect(posts).toEqual([]);
+  });
+
+  it("restores a deleted group", async () => {
+    routes["/undelete_group/99"] = () => ({ success: true, errors: [] });
+    expect((await call("restore_group", { group_id: 99 })).data).toEqual({ group_id: 99, restored: true });
+    expect(posts.map((p) => p.path)).toEqual(["/undelete_group/99"]);
+  });
+});
+
+describe("add_friends and remove_friend", () => {
+  it("adds several friends in one call", async () => {
+    routes["/create_friends"] = () => ({ users: [{ id: 21, first_name: "Maya", email: "maya@example.com" }, { id: 22, first_name: "Leo", last_name: "Park", email: "leo@example.com" }], errors: {} });
+    const r = await call("add_friends", { friends: [{ email: "maya@example.com", first_name: "Maya" }, { email: "leo@example.com", first_name: "Leo", last_name: "Park" }] });
+    expect(posts[0].form).toEqual({
+      users__0__email: "maya@example.com", users__0__first_name: "Maya",
+      users__1__email: "leo@example.com", users__1__first_name: "Leo", users__1__last_name: "Park",
+    });
+    expect(r.data).toEqual({ added: [{ user_id: 21, name: "Maya", email: "maya@example.com" }, { user_id: 22, name: "Leo Park", email: "leo@example.com" }] });
+  });
+
+  it("rejects an empty list or a bad email without calling Splitwise", async () => {
+    expect((await call("add_friends", { friends: [] })).isError).toBe(true);
+    expect((await call("add_friends", { friends: [{ email: "nope", first_name: "X" }] })).isError).toBe(true);
+    expect(posts).toEqual([]);
+  });
+
+  it("surfaces Splitwise errors from create_friends", async () => {
+    routes["/create_friends"] = () => ({ users: [], errors: { base: ["Invalid email"] } });
+    const r = await call("add_friends", { friends: [{ email: "a@example.com", first_name: "A" }] });
+    expect(r.isError).toBe(true);
+    expect(r.text).toMatch(/Invalid email.*check with find_person/);
+  });
+
+  it("removes a friend by user_id", async () => {
+    routes["/delete_friend/21"] = () => ({ success: true, errors: {} });
+    expect((await call("remove_friend", { user_id: 21 })).data).toEqual({ user_id: 21, removed: true });
+    expect(posts.map((p) => p.path)).toEqual(["/delete_friend/21"]);
+  });
+
+  it("reports Splitwise refusing to remove a friend", async () => {
+    routes["/delete_friend/21"] = () => ({ success: false, errors: {} });
+    const r = await call("remove_friend", { user_id: 21 });
+    expect(r.isError).toBe(true);
+    expect(r.text).toMatch(/success: false/);
   });
 });

@@ -142,11 +142,11 @@ Other projects make different trade-offs. The table reflects their READMEs as of
 | Remote endpoint | Yes (Vercel) | Yes (Docker, self-hosted) | Yes (VPS) | Local (stdio) | Local (stdio) |
 | Endpoint auth | 32+ char key, URL or bearer | 32+ char bearer header | None | n/a | n/a |
 | Works as a claude.ai / ChatGPT connector | Yes (key in URL) | Needs a client that sends custom headers | Yes, but open to anyone | No | No |
-| Writes | Opt-in; expenses + payments | Opt-in; expenses, groups, friends | Always on | Yes | Yes |
+| Writes | Opt-in; expenses, payments, groups, friends | Opt-in; expenses, groups, friends | Always on | Yes | Yes |
 | Settle-up payments | Yes | No | Yes | No | No |
 | Hosting effort | Click a button | Docker + TLS proxy | VPS + systemd | Local Python | Local Python |
 
-If you want group or friend management, or Splitwise OAuth, look at trustxai or tarunn2799.
+If you want Splitwise OAuth, look at trustxai or tarunn2799.
 
 ## Tools
 
@@ -172,9 +172,13 @@ If you want group or friend management, or Splitwise OAuth, look at trustxai or 
 | `create_group` | Create a group (apartment, trip, household) and add people by user id or email | not read-only, not idempotent |
 | `add_to_group` | Add someone to a group, by user id or email | not read-only |
 | `remove_from_group` | Remove someone from a group (Splitwise refuses if they still owe or are owed) | not read-only, destructive |
+| `delete_group` | Delete a group for every member (Splitwise says this destroys its expenses) | not read-only, destructive |
+| `restore_group` | Try to bring back a deleted group | not read-only |
 | `add_friend` | Add a friend by email | not read-only, not idempotent |
+| `add_friends` | Add up to 20 friends by email in one call | not read-only, not idempotent |
+| `remove_friend` | Remove someone from your friends list (shared groups and expenses stay) | not read-only, destructive |
 
-Adding someone by email (`create_group`, `add_to_group`, `add_friend`) makes Splitwise email them an invite, so your AI should confirm with you first.
+Adding someone by email (`create_group`, `add_to_group`, `add_friend`, `add_friends`) makes Splitwise email them an invite, so your AI should confirm with you first.
 
 The write tools return the expense in the same shape `list_expenses` uses:
 `id, date, description, cost, currency, payment, category, group_id, paid_by, my_share, i_paid, net_for_me, people`.
