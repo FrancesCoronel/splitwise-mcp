@@ -1,8 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <title>Splitwise MCP (unofficial): a coin split in two</title>
-  <rect width="64" height="64" fill="#253137"/>
-  <g transform="rotate(30 32 32)">
-    <path d="M29 9a23 23 0 0 0 0 46z" fill="#fff"/>
-    <path d="M35 9a23 23 0 0 1 0 46z" fill="#ca2e55"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><title>Splitwise MCP (unofficial): a receipt</title><rect width="64" height="64" fill="#253137"/><path fill="#fff" d="M14 9h36v46l-6-5-6 5-6-5-6 5-6-5-6 5z"/><rect x="21" y="18" width="22" height="6" rx="1" fill="#253137"/><rect x="21" y="31" width="22" height="8" rx="1" fill="#ca2e55"/></svg>
