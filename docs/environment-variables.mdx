@@ -1,0 +1,35 @@
+---
+title: "Environment variables"
+description: "The three Splitwise MCP environment variables, which ones are confidential, how to turn write tools on or off, and how to apply a change."
+keywords: ["SPLITWISE_API_KEY", "MCP_ACCESS_KEY", "SPLITWISE_ALLOW_WRITES", "writes"]
+---
+
+Splitwise MCP has three settings, all stored as environment variables in your Vercel project. Two are secrets and one is a plain setting.
+
+| Variable | Kind | Required | What it is |
+| --- | --- | --- | --- |
+| `SPLITWISE_API_KEY` | 🔒 confidential | Yes | Your key from [secure.splitwise.com/apps](https://secure.splitwise.com/apps). Needs Splitwise Pro. |
+| `MCP_ACCESS_KEY` | 🔒 confidential | Yes | The password for your server: 32 or more letters and numbers. |
+| `SPLITWISE_ALLOW_WRITES` | ⚙️ config | No | `true` turns on the 12 write tools. Leave it unset or `false` for read-only. |
+
+- **🔒 Confidential** means it's a secret. Turn on **Sensitive** in Vercel, and never commit it or paste it into a chat.
+- **⚙️ Config** means it's safe to view and share.
+
+Avoid symbols in `MCP_ACCESS_KEY`. Characters like `&`, `#` and `+` break the connector URL.
+
+## Turn writes on or off
+
+1. In Vercel, open your project, then **Settings** and **Environment Variables**.
+2. Set `SPLITWISE_ALLOW_WRITES` to `true` or `false`.
+3. Redeploy, as described below.
+4. Ask your assistant "Are Splitwise writes enabled?" to check.
+
+Before you turn writes on, read [Security](/security#approve-every-change).
+
+## Apply a change
+
+Vercel only uses new values after a redeploy. Go to **Deployments**, open the **⋯** menu on the latest one and choose **Redeploy**. From a terminal, run:
+
+```bash
+npx vercel deploy --prod
+```

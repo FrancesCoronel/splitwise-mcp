@@ -1,0 +1,51 @@
+---
+title: "Splitwise MCP: Splitwise in your AI assistant"
+sidebarTitle: "Introduction"
+description: "Splitwise MCP is an open-source remote server that lets Claude, ChatGPT and Gemini check balances, log expenses and settle up in Splitwise."
+keywords: ["splitwise", "mcp", "claude", "chatgpt", "gemini"]
+---
+
+Splitwise MCP is a small remote [MCP](https://modelcontextprotocol.io) server that you run on your own Vercel account. Once it's connected, you can ask your AI assistant about your Splitwise balances from any device, and let it add expenses if you turn that on.
+
+<Frame>
+  <img src="/assets/hero.png" alt="A chat asks to split a $90 dinner at Nopa three ways, and the expense is logged with Ana and Ben each owing $30." />
+</Frame>
+
+<Warning>
+  **You need a paid Splitwise Pro subscription.** Splitwise only lets Pro members register an app, and that's the only way to get the API key this server runs on. Check your plan before you start. Hosting is free on Vercel's Hobby plan.
+</Warning>
+
+<Columns cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Deploy with one click and get your connector URL.
+  </Card>
+  <Card title="Connect your AI client" icon="plug" href="/connect">
+    Add the URL to Claude, ChatGPT or Gemini CLI.
+  </Card>
+  <Card title="Tools" icon="wrench" href="/tools/read">
+    See everything your assistant can read and change.
+  </Card>
+  <Card title="Security" icon="shield" href="/security">
+    Keep your connector URL and your account safe.
+  </Card>
+</Columns>
+
+## Try asking
+
+- "Who owes me money right now?"
+- "Has everyone paid their share of November rent?"
+- "Add this month's rent, $3,200, split evenly in our apartment group."
+- "I paid Maya $120 for this week's dog walks, so record it."
+- "Split last night's $90 dinner at Nopa with Ana and Ben. I paid."
+
+The first two work on every server. The last three change your Splitwise account, so they need [write tools turned on](/environment-variables#turn-writes-on-or-off).
+
+## What to expect
+
+- **It works on web and mobile.** The server is a remote endpoint, so there's nothing to install on your computer or phone.
+- **It's read-only by default.** Your assistant can't add, edit or delete anything until you allow writes.
+- **It's private to you.** You run your own copy with your own keys. There's no shared server and no database.
+
+<Note>
+  This project is unofficial. It isn't affiliated with or endorsed by Splitwise, Inc. Splitwise is a trademark of Splitwise, Inc.
+</Note>

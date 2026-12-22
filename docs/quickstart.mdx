@@ -1,0 +1,57 @@
+---
+title: "Deploy Splitwise MCP to Vercel"
+sidebarTitle: "Quickstart"
+description: "Get a Splitwise API key, deploy your own Splitwise MCP server to Vercel with one click, and build the connector URL for your AI client."
+keywords: ["deploy", "vercel", "api key", "setup"]
+---
+
+This quickstart deploys your own Splitwise MCP server in the browser, with no terminal needed. You finish with a connector URL to paste into your AI client.
+
+You need a Vercel account and a **paid Splitwise Pro subscription**.
+
+<Steps>
+  <Step title="Get your Splitwise API key">
+    Go to [secure.splitwise.com/apps](https://secure.splitwise.com/apps), register an app with any name and URL, and copy its **API key**.
+
+    The key acts as your whole Splitwise account, with read and write access. Splitwise has no read-only keys, which is why this server has its own write switch.
+  </Step>
+  <Step title="Make an access key">
+    This is the password for your server. It must be at least 32 characters, using only letters and numbers. Create one in a password manager, or run:
+
+    ```bash
+    openssl rand -hex 32
+    ```
+
+    Save it in your password manager. It becomes part of your connector URL, and Vercel won't show it again once it's marked Sensitive.
+  </Step>
+  <Step title="Deploy to Vercel">
+    Open the [Deploy with Vercel](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FFrancesCoronel%2Fsplitwise-mcp&env=SPLITWISE_API_KEY,MCP_ACCESS_KEY,SPLITWISE_ALLOW_WRITES&envDescription=SPLITWISE_API_KEY%20(confidential)%3A%20from%20secure.splitwise.com%2Fapps%2C%20which%20needs%20a%20Splitwise%20Pro%20subscription.%20MCP_ACCESS_KEY%20(confidential)%3A%2032%2B%20random%20letters%2Fnumbers%20(openssl%20rand%20-hex%2032).%20SPLITWISE_ALLOW_WRITES%20(config)%3A%20true%20to%20allow%20adding%2Fediting%2Fdeleting%2C%20false%20for%20read-only.&envLink=https%3A%2F%2Fgithub.com%2FFrancesCoronel%2Fsplitwise-mcp%23environment-variables&project-name=splitwise-mcp&repository-name=splitwise-mcp) form and fill in three variables:
+
+    | Variable | Kind | Value |
+    | --- | --- | --- |
+    | `SPLITWISE_API_KEY` | 🔒 confidential | The API key from step 1 |
+    | `MCP_ACCESS_KEY` | 🔒 confidential | The access key from step 2 |
+    | `SPLITWISE_ALLOW_WRITES` | ⚙️ config | `false` for read-only, `true` to allow changes |
+  </Step>
+  <Step title="Mark the two secrets as Sensitive">
+    In Vercel, open your project, then **Settings** and **Environment Variables**. Turn on **Sensitive** for `SPLITWISE_API_KEY` and `MCP_ACCESS_KEY`.
+  </Step>
+  <Step title="Build your connector URL">
+    Put your project's domain and access key into this URL:
+
+    ```text
+    https://<your-project>.vercel.app/api/mcp?key=<MCP_ACCESS_KEY>
+    ```
+
+    <Warning>
+      Treat this URL like a password. Anyone who has it can use every enabled tool on your Splitwise account.
+    </Warning>
+  </Step>
+  <Step title="Connect and test">
+    [Add the URL to your AI client](/connect), then ask "Which Splitwise account are you using, and are writes enabled?"
+
+    Your assistant calls `whoami` and answers with your Splitwise name and the write setting.
+  </Step>
+</Steps>
+
+If something doesn't work, see [Troubleshooting](/troubleshooting).

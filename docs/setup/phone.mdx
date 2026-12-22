@@ -1,0 +1,30 @@
+---
+title: "Set up and check your server from your phone"
+sidebarTitle: "Phone"
+description: "Deploy Splitwise MCP from a phone browser, then use Vercel's MCP server to check deployments, settings and errors from Claude or ChatGPT."
+keywords: ["phone", "mobile", "vercel mcp"]
+---
+
+You can deploy and manage Splitwise MCP without a computer. Use your phone's browser to deploy, then Vercel's official MCP server to check on it.
+
+<Steps>
+  <Step title="Deploy in your browser">
+    Follow the [quickstart](/quickstart) on your phone. Make the access key in your password manager.
+  </Step>
+  <Step title="Connect the Vercel MCP server">
+    Add `https://mcp.vercel.com` as a connector in Claude or ChatGPT, and sign in to Vercel when asked.
+  </Step>
+  <Step title="Ask for a check">
+    <Prompt description="Check my deployment" actions={["copy"]}>
+    Check my splitwise-mcp Vercel project: is the latest production deployment ready, which env vars are set, and are there any runtime errors?
+    </Prompt>
+  </Step>
+</Steps>
+
+Your assistant can also change `SPLITWISE_ALLOW_WRITES` (⚙️ config) this way.
+
+<Warning>
+  Never send `SPLITWISE_API_KEY` or `MCP_ACCESS_KEY` (both 🔒 confidential) through chat. Enter them yourself in the Deploy form or the Vercel dashboard.
+</Warning>
+
+See the [Vercel MCP docs](https://vercel.com/docs/agent-resources/vercel-mcp) for more.

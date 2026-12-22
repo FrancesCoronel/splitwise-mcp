@@ -1,0 +1,95 @@
+---
+title: "Read balances, groups and expenses"
+sidebarTitle: "Read"
+description: "Reference for the six Splitwise MCP read tools: balances, groups, expense history, people search, expense details and account info."
+keywords: ["get_balances", "list_groups", "list_expenses", "find_person", "get_expense", "whoami"]
+---
+
+Splitwise MCP always turns on these six tools. They only read your account, so they can't change anything. Your assistant picks the right one from your question.
+
+| Tool | Ask something like |
+| --- | --- |
+| [`get_balances`](#get_balances) | "Who owes me money?" |
+| [`list_groups`](#list_groups) | "Which groups aren't settled?" |
+| [`list_expenses`](#list_expenses) | "What did we spend in November?" |
+| [`find_person`](#find_person) | "What's my balance with Ana?" |
+| [`get_expense`](#get_expense) | "Who paid for that dinner?" |
+| [`whoami`](#whoami) | "Which Splitwise account is this?" |
+
+## `get_balances`
+
+Your net balance with every friend, split into people who owe you and people you owe. It includes totals per currency and a breakdown by group. A positive amount means they owe you.
+
+<ParamField body="include_settled" type="boolean" default="false">
+  Also list friends whose balance is zero.
+</ParamField>
+
+## `list_groups`
+
+Each group with its members, your net balance and the debts that involve you. Groups where money is owed come first.
+
+<ParamField body="active_only" type="boolean" default="false">
+  Only show groups where you owe or are owed money.
+</ParamField>
+
+## `list_expenses`
+
+Expenses and payments, newest first.
+
+<ParamField body="dated_after" type="string">
+  Only expenses after this ISO date, such as `2026-01-01`.
+</ParamField>
+<ParamField body="dated_before" type="string">
+  Only expenses before this ISO date.
+</ParamField>
+<ParamField body="friend_id" type="integer">
+  Only expenses shared with this friend.
+</ParamField>
+<ParamField body="group_id" type="integer">
+  Only expenses in this group. Use `0` for expenses outside any group.
+</ParamField>
+<ParamField body="include_payments" type="boolean" default="true">
+  Include settle-up payments.
+</ParamField>
+<ParamField body="limit" type="integer" default="50">
+  How many to fetch, from 1 to 200.
+</ParamField>
+<ParamField body="offset" type="integer" default="0">
+  Where to start. Pass the `next_offset` from the last result to get the next page.
+</ParamField>
+
+### Expense fields
+
+`list_expenses`, `create_expense`, `create_payment` and `update_expense` all return expenses in this shape:
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `date`, `description`, `category` | The basics |
+| `cost`, `currency` | The full amount |
+| `payment` | `true` for a settle-up payment |
+| `group_id` | The group, or `0` for none |
+| `paid_by`, `people` | Who paid, and everyone involved |
+| `my_share` | What you owe for the item |
+| `i_paid` | What you paid |
+| `net_for_me` | Above zero means others owe you for it |
+| `repeat_interval`, `next_repeat` | Only on repeating expenses |
+
+## `find_person`
+
+Finds friends and group members by name or email. Returns each match's user id, your balance with them and the groups you share.
+
+<ParamField body="query" type="string" required>
+  Part of a first name, last name or email. Upper and lower case don't matter.
+</ParamField>
+
+## `get_expense`
+
+Full details of one expense: who paid, each person's share, notes, receipt link and repayments.
+
+<ParamField body="id" type="integer" required>
+  The expense id, from `list_expenses`.
+</ParamField>
+
+## `whoami`
+
+The Splitwise account in use (id, name, email and default currency), and whether write tools are on. It takes no parameters.

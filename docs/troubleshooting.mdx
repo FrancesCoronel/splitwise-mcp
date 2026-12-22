@@ -1,0 +1,35 @@
+---
+title: "Fix connection and setup problems"
+sidebarTitle: "Troubleshooting"
+description: "Solve common Splitwise MCP problems: HTTP 401 and 500 errors, rejected Splitwise keys, missing write tools and shares that don't add up."
+keywords: ["401", "500", "error", "unauthorized", "write tools missing"]
+---
+
+Find the Splitwise MCP error or symptom you're seeing below. If yours isn't here, [open an issue](https://github.com/FrancesCoronel/splitwise-mcp/issues), and leave out your keys and connector URL.
+
+<AccordionGroup>
+  <Accordion title="HTTP 401 with the text “Unauthorized”">
+    The access key in your connector URL doesn't match `MCP_ACCESS_KEY` (🔒 confidential) in Vercel. Check the URL for missing characters. If you just changed the key, redeploy.
+  </Accordion>
+  <Accordion title="HTTP 401 with a Vercel login page">
+    Vercel's Deployment Protection is blocking the request. Open your project, then **Settings** and **Deployment Protection**, and turn off Vercel Authentication for Production.
+  </Accordion>
+  <Accordion title="HTTP 500: Server misconfigured: set MCP_ACCESS_KEY">
+    `MCP_ACCESS_KEY` (🔒 confidential) is missing or shorter than 32 characters. Set a longer one in Vercel, then redeploy.
+  </Accordion>
+  <Accordion title="Splitwise rejected the API key">
+    Copy the key again from [secure.splitwise.com/apps](https://secure.splitwise.com/apps), and check that your Splitwise Pro subscription is still active.
+  </Accordion>
+  <Accordion title="Not logged in to Vercel">
+    Run `npx vercel login`, then run the setup script again. You can also pass a token with `--token`.
+  </Accordion>
+  <Accordion title="Your assistant can't add or edit expenses">
+    Ask it "Are Splitwise writes enabled?" If the answer is no, [turn writes on](/environment-variables#turn-writes-on-or-off). If the answer is yes but the tools are missing, remove the connector and add it again.
+  </Accordion>
+  <Accordion title="Shares don't match cost">
+    The paid shares or the owed shares don't add up to the total. This often happens when a cost doesn't divide evenly. For example, split $100 three ways as 33.33, 33.33 and 33.34.
+  </Accordion>
+  <Accordion title="split_equally needs a group_id">
+    An automatic even split only works inside a group. For expenses outside a group, tell your assistant who was there and what each person owes.
+  </Accordion>
+</AccordionGroup>
