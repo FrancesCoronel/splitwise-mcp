@@ -34,8 +34,14 @@ function addTotals(acc: Record<string, number>, list: Money[]) {
   for (const b of list ?? []) acc[b.currency_code] = num((acc[b.currency_code] ?? 0) + Number(b.amount));
 }
 
-export function buildServer() {
-  const server = new McpServer({ name: "splitwise", version: "1.4.0" });
+/** Icons for clients that show serverInfo.icons. The files live in public/, which Vercel serves without the access key. */
+const icons = (origin: string) => [
+  { src: `${origin}/icon.png`, mimeType: "image/png", sizes: ["512x512"] },
+  { src: `${origin}/icon.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
+];
+
+export function buildServer(origin?: string) {
+  const server = new McpServer({ name: "splitwise", version: "1.4.0", ...(origin ? { icons: icons(origin) } : {}) });
 
   server.registerTool(
     "whoami",
@@ -621,7 +627,7 @@ async function handle(req: Request): Promise<Response> {
   }
   if (!authorized(req, expected)) return new Response("Unauthorized", { status: 401 });
   // Stateless: a fresh server + transport per request (fits serverless).
-  const server = buildServer();
+  const server = buildServer(new URL(req.url).origin);
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);
   return transport.handleRequest(req);

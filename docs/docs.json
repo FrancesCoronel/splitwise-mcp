@@ -8,6 +8,7 @@
     "light": "#F07A97",
     "dark": "#CA2E55"
   },
+  "favicon": "/assets/favicon.svg",
   "icons": { "library": "lucide" },
   "styling": { "latex": false },
   "navigation": {
