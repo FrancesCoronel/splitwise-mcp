@@ -1,4 +1,6 @@
 // The HTTP handler: access-key checks, and the SPLITWISE_ALLOW_WRITES switch. fetch is mocked.
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "../api/mcp.js";
 
@@ -74,5 +76,18 @@ describe("SPLITWISE_ALLOW_WRITES", () => {
     expect(await read()).toMatchObject({ id: 1, writes_enabled: false });
     process.env.SPLITWISE_ALLOW_WRITES = "true";
     expect(await read()).toMatchObject({ writes_enabled: true });
+  });
+});
+
+describe("icons", () => {
+  it("advertises icons on the server's own origin, without the access key, and each file exists", async () => {
+    const res = await rpc("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test", version: "1" } });
+    const { icons } = (await res.json()).result.serverInfo as { icons: { src: string }[] };
+    expect(icons.map((i) => i.src)).toEqual(["https://example.vercel.app/icon.png", "https://example.vercel.app/icon.svg"]);
+    for (const { src } of icons) expect(existsSync(join(import.meta.dirname, "../public", new URL(src).pathname)), src).toBe(true);
+  });
+
+  it("ships a favicon.ico for clients that look one up by domain", () => {
+    expect(existsSync(join(import.meta.dirname, "../public/favicon.ico"))).toBe(true);
   });
 });
