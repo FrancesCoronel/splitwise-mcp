@@ -101,6 +101,7 @@ Don't paste the Splitwise API key back.
 - `api/mcp.ts` is the Vercel Function: endpoint auth (`MCP_ACCESS_KEY` of 32+ chars, `?key=` or bearer) and tool registration. Write tools are registered only when `writesEnabled()`.
 - `lib/splitwise.ts` holds the Splitwise HTTP client (`sw` for GET, `swPost` for form POST) and pure helpers (money in cents, share validation, `users__N__` flattening, `normalizeExpense`). Keep it outside `api/`: every file in `api/` becomes a function.
 - `scripts/setup.mjs` is the deploy script: plain Node ESM with no dependencies. Its helpers are exported for tests.
+- `docs/` is the Mintlify docs site. When a tool, parameter, env var or setup step changes, update its page there as well as the README. New pages go in the `navigation` in `docs/docs.json`. Check with `npx mint validate` and `npx mint broken-links --check-anchors` from `docs/`.
 - `test/` uses Vitest. Mock `fetch` with `vi.stubGlobal`. Tests must never reach Splitwise or Vercel; the mocks throw on unexpected URLs.
 
 Rules:

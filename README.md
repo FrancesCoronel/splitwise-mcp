@@ -315,6 +315,7 @@ npm run typecheck  # tsc over api/, lib/ and test/
 | `api/mcp.ts` | The Vercel Function: endpoint auth and tool registration |
 | `lib/splitwise.ts` | Splitwise client, validation and normalization helpers (outside `api/` so Vercel doesn't deploy it as its own function) |
 | `scripts/setup.mjs` | The one-command deploy |
+| `docs/` | The [Mintlify](https://mintlify.com) docs site: `docs.json` (navigation and theme) and one `.mdx` file per page. Preview it with `npx mint dev` from `docs/` |
 | `docs/assets/` | `hero.png` (README banner, 2560×1280), `architecture.png` and `settle-up-flow.png` (README diagrams), and `social-preview.png` (upload under GitHub → Settings → General → Social preview). All use the Frances Coronel design system, with [Lucide](https://lucide.dev) icons: Latina Essential, dark teal `#253137`, raspberry `#ca2e55`. The font is licensed, so it's baked into the images and not committed. |
 | `.github/workflows/` | `pr.yml` runs the typecheck, tests, dependency audit and security checks on every push and PR, from the shared [FrancesCoronel/workflows](https://github.com/FrancesCoronel/workflows); `codeql.yml` and `community.yml` come from there too |
 | `SECURITY.md` | How to report a vulnerability privately |

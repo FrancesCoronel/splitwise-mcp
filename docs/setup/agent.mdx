@@ -1,0 +1,20 @@
+---
+title: "Let a coding agent set it up"
+sidebarTitle: "Coding agent"
+description: "Paste one prompt into Claude Code, Codex or Gemini CLI to deploy Splitwise MCP to your Vercel account and connect it to your assistant."
+keywords: ["claude code", "codex", "gemini cli", "agent"]
+---
+
+A coding agent that can run commands can deploy Splitwise MCP for you. The repo includes an [`AGENTS.md`](https://github.com/FrancesCoronel/splitwise-mcp/blob/main/AGENTS.md) file with exact steps for it to follow.
+
+You still need a paid Splitwise Pro subscription to create the API key.
+
+<Prompt description="Set up Splitwise MCP" actions={["copy"]}>
+Set up https://github.com/FrancesCoronel/splitwise-mcp for me: clone it, follow its AGENTS.md to deploy it to my Vercel account, and connect it to this assistant. Ask me before enabling write access.
+</Prompt>
+
+The agent asks for your Splitwise key, runs the [setup script](/setup/command-line) and checks the endpoint. In Claude Code and Gemini CLI, it can add the connector too.
+
+<Tip>
+  Enter your API key in a terminal prompt or an environment variable instead of pasting it into the chat.
+</Tip>

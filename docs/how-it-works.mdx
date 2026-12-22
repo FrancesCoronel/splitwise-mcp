@@ -1,0 +1,25 @@
+---
+title: "How a request reaches Splitwise"
+sidebarTitle: "How it works"
+description: "Follow a request from your AI client through your Vercel function to the Splitwise API, including the access key check and input validation."
+keywords: ["architecture", "vercel function", "stateless", "mcp"]
+---
+
+Splitwise MCP runs as one Vercel Function in your own project. It keeps no database and no state between requests, so nothing runs while you're not using it.
+
+<Frame>
+  <img src="/assets/architecture.png" width="620" alt="Your AI client calls one HTTPS endpoint with an access key. The function in your Vercel project checks the key, runs the MCP tools, validates amounts, and calls the Splitwise API with your API key." />
+</Frame>
+
+1. **Your AI client calls your endpoint.** Claude and ChatGPT send the access key in the URL. Clients that can send headers use `Authorization: Bearer`.
+2. **The function checks the access key.** If the key is missing or wrong, the request stops there.
+3. **The tool checks your input.** Amounts are compared in cents, and shares must add up to the cost.
+4. **The function calls Splitwise with your API key.** Splitwise sometimes reports a failure as a success (HTTP 200 with an `errors` object). The server turns those into errors, so your assistant doesn't tell you something was saved when it wasn't.
+
+## Example: settling up
+
+<Frame>
+  <img src="/assets/settle-up-flow.png" width="620" alt="You say you paid Ana back $40 on Venmo. Your AI calls create_payment, the server checks the key and records the payment in Splitwise, and your AI confirms you're settled up." />
+</Frame>
+
+The code is [open source on GitHub](https://github.com/FrancesCoronel/splitwise-mcp) under the MIT license.

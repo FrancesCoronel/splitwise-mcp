@@ -1,0 +1,68 @@
+---
+title: "Deploy from the command line"
+sidebarTitle: "Command line"
+description: "Run one script that checks your Splitwise key, creates the Vercel project, deploys your server, tests it and prints your connector URL."
+keywords: ["cli", "npm run setup", "terminal", "deploy"]
+---
+
+The Splitwise MCP setup script does the whole deployment for you, including generating the access key and testing the live endpoint. You need Node.js 22, a [Splitwise API key](https://secure.splitwise.com/apps) (requires Splitwise Pro) and a Vercel account.
+
+<Steps>
+  <Step title="Log in to Vercel">
+    ```bash
+    npx vercel login
+    ```
+  </Step>
+  <Step title="Get the code">
+    ```bash
+    git clone https://github.com/FrancesCoronel/splitwise-mcp
+    cd splitwise-mcp
+    npm install
+    ```
+  </Step>
+  <Step title="Run the setup script">
+    <CodeGroup>
+
+    ```bash Read-only
+    npm run setup
+    ```
+
+    ```bash Read and write
+    npm run setup -- --writes
+    ```
+
+    </CodeGroup>
+
+    The script asks for your Splitwise API key, so the key stays out of your shell history.
+  </Step>
+  <Step title="Save your connector URL">
+    The script prints your connector URL and how to add it to each client. Store the URL in a password manager, then [connect your AI client](/connect).
+  </Step>
+</Steps>
+
+## Options
+
+| Option | What it does |
+| --- | --- |
+| `--writes` | Turn on the write tools |
+| `--read-only` | Keep the write tools off (the default) |
+| `--project <name>` | Set the Vercel project name |
+| `--scope <team>` | Deploy to a specific Vercel team |
+| `--token <token>` | Use a Vercel token instead of logging in |
+| `--json` | Print one JSON object instead of instructions |
+| `--skip-checks` | Don't call Splitwise or the deployed endpoint |
+| `--dry-run` | Print the Vercel commands without running them |
+| `--help` | Show every option |
+
+You can also set these environment variables before you run the script:
+
+| Variable | Kind | What it does |
+| --- | --- | --- |
+| `SPLITWISE_API_KEY` | 🔒 confidential | Skips the prompt for your API key |
+| `MCP_ACCESS_KEY` | 🔒 confidential | Reuses an existing access key (32 or more letters and numbers) |
+| `VERCEL_TOKEN` | 🔒 confidential | Same as `--token` |
+| `VERCEL_SCOPE` | ⚙️ config | Same as `--scope` |
+
+<Warning>
+  Running setup again without `MCP_ACCESS_KEY` generates a new key. Your old connector URL stops working, so you have to update it in every client.
+</Warning>

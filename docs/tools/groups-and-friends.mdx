@@ -1,0 +1,56 @@
+---
+title: "Manage groups and friends"
+sidebarTitle: "Groups and friends"
+description: "Reference for the Splitwise MCP write tools that create, change, delete and restore groups, and that add or remove your Splitwise friends."
+keywords: ["create_group", "add_to_group", "delete_group", "add_friend", "remove_friend"]
+---
+
+These Splitwise MCP tools manage who you share expenses with. Like the [expense tools](/tools/expenses), they only exist when `SPLITWISE_ALLOW_WRITES` (⚙️ config) is `true`.
+
+<Warning>
+  Adding someone by email can make Splitwise send them an invite. Check the address before you approve it.
+</Warning>
+
+## Groups
+
+| Tool | What it does | Parameters |
+| --- | --- | --- |
+| `create_group` | Creates a group with you in it | `name`, and optionally `type`, `simplify_debts`, `members` |
+| `add_to_group` | Adds one person | `group_id`, `person` |
+| `remove_from_group` | Removes one person | `group_id`, `user_id` |
+| `delete_group` | Deletes the group for every member | `group_id` |
+| `restore_group` | Tries to bring back a deleted group | `group_id` |
+
+Each entry in `members`, and `person`, is either an existing `user_id` or an `email` with a `first_name`. `last_name` is optional.
+
+```json
+{
+  "name": "Puerto Rico trip",
+  "type": "trip",
+  "members": [
+    { "user_id": 2002 },
+    { "email": "ben@example.com", "first_name": "Ben" }
+  ]
+}
+```
+
+- `type` is `apartment`, `house`, `trip` or `other` (the default).
+- `simplify_debts` is on by default.
+- You can add up to 50 people when you create a group.
+- Splitwise won't remove someone who still has a balance in the group. Settle up first.
+
+<Danger>
+  Deleting a group removes it for everyone, and Splitwise says it destroys the group's expenses too. `restore_group` may bring it back, but don't count on it.
+</Danger>
+
+## Friends
+
+| Tool | What it does | Parameters |
+| --- | --- | --- |
+| `add_friend` | Adds one friend by email | `email`, `first_name`, and optionally `last_name` |
+| `add_friends` | Adds up to 20 friends at once | `friends`, a list with the same fields |
+| `remove_friend` | Removes someone from your friends list | `user_id` |
+
+Removing a friend doesn't touch your shared groups and expenses.
+
+If `add_friends` returns an error, some people may still have been added. Look them up with [`find_person`](/tools/read#find_person) before you try again.

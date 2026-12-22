@@ -1,0 +1,38 @@
+---
+title: "Keep your Splitwise account safe"
+sidebarTitle: "Security"
+description: "Protect your Splitwise MCP connector URL, approve changes before they happen, review what your assistant changed, and revoke access."
+keywords: ["security", "prompt injection", "audit log", "revoke", "rotate"]
+---
+
+Splitwise MCP holds a key that acts as your whole Splitwise account. These steps keep that key, and the URL that reaches it, under your control.
+
+## Treat the connector URL like a password
+
+Anyone who has the URL can use every enabled tool on your account. Don't commit it or paste it into shared chats.
+
+Claude and ChatGPT connectors can't send custom headers, so the access key travels in the URL. That means your Vercel request logs can show it to anyone with access to your Vercel project. If your client can send headers, [use `Authorization: Bearer`](/connect) instead.
+
+## Approve every change
+
+Friends write the descriptions and notes on shared expenses, and your assistant reads them. Someone could hide instructions in that text. This is called prompt injection.
+
+- With writes on, set the write tools to **Ask before use** in your client.
+- If you only need balances, keep the server read-only.
+
+## Review what your assistant changed
+
+Every write attempt adds one line to your Vercel logs. Open your project's **Logs** and search for `splitwise_write`.
+
+Each line has the tool, whether it worked and the ids involved. Updates also list which fields changed. Failed attempts include the error message. Amounts, descriptions, names and keys aren't logged as fields.
+
+## Revoke access
+
+| To stop | Do this |
+| --- | --- |
+| The connector URL | Change `MCP_ACCESS_KEY` (🔒 confidential) in Vercel and redeploy |
+| The Splitwise key | Delete the app at [secure.splitwise.com/apps](https://secure.splitwise.com/apps) |
+
+## Report a vulnerability
+
+Report it privately with GitHub's [Report a vulnerability](https://github.com/FrancesCoronel/splitwise-mcp/security/advisories/new) form, not in a public issue. Never include a real key or connector URL.

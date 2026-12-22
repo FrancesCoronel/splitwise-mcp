@@ -1,0 +1,169 @@
+---
+title: "Add expenses and settle up"
+sidebarTitle: "Expenses and payments"
+description: "Reference for the Splitwise MCP write tools that create, split, repeat, edit and delete expenses, and record settle-up payments."
+keywords: ["create_expense", "create_payment", "update_expense", "delete_expense", "split", "repeat"]
+---
+
+These Splitwise MCP tools change your real Splitwise account. They only exist when `SPLITWISE_ALLOW_WRITES` (⚙️ config) is `true`. See [Turn writes on or off](/environment-variables#turn-writes-on-or-off).
+
+You don't need to write any of this JSON yourself. Your assistant fills it in from what you say, and the examples show what it sends.
+
+<Info>
+  The server checks amounts before it calls Splitwise. Amounts can have up to 2 decimals. Paid shares and owed shares must each add up to the cost, to the cent.
+</Info>
+
+## `create_expense`
+
+Adds a new shared cost. To record someone paying you back, use [`create_payment`](#create_payment).
+
+<Tabs>
+  <Tab title="Split equally">
+    "Add $84 for groceries in our apartment group."
+
+    ```json
+    {
+      "cost": "84.00",
+      "description": "Groceries",
+      "group_id": 123456,
+      "split_equally": true
+    }
+    ```
+
+    You're recorded as the payer, and the cost is split across every member of the group.
+  </Tab>
+  <Tab title="Exact shares">
+    "I paid $90 for dinner with Ana and Ben. Split it three ways."
+
+    ```json
+    {
+      "cost": "90.00",
+      "description": "Dinner at Nopa",
+      "users": [
+        { "user_id": 1001, "paid_share": "90.00", "owed_share": "30.00" },
+        { "user_id": 2002, "paid_share": "0.00", "owed_share": "30.00" },
+        { "user_id": 3003, "paid_share": "0.00", "owed_share": "30.00" }
+      ]
+    }
+    ```
+  </Tab>
+  <Tab title="Repeating bill">
+    "Add $3,200 rent every month, split with my roommate."
+
+    ```json
+    {
+      "cost": "3200.00",
+      "description": "Rent",
+      "group_id": 123456,
+      "repeat_interval": "monthly",
+      "users": [
+        { "user_id": 1001, "paid_share": "3200.00", "owed_share": "1600.00" },
+        { "user_id": 2002, "paid_share": "0.00", "owed_share": "1600.00" }
+      ]
+    }
+    ```
+
+    Splitwise adds the expense again on schedule.
+  </Tab>
+</Tabs>
+
+<ParamField body="cost" type="string" required>
+  Total cost, such as `"90.00"`.
+</ParamField>
+<ParamField body="description" type="string" required>
+  The short label shown in Splitwise.
+</ParamField>
+<ParamField body="split_equally" type="boolean">
+  Split evenly across everyone in `group_id`, with you as the payer. Use this or `users`, not both.
+</ParamField>
+<ParamField body="users" type="object[]">
+  An exact split of 1 to 100 people. Each entry needs `user_id`, `paid_share` and `owed_share`.
+</ParamField>
+<ParamField body="group_id" type="integer" default="0">
+  The group to add it to. `0` means no group. Required with `split_equally`.
+</ParamField>
+<ParamField body="date" type="string">
+  An ISO date or datetime. Defaults to now.
+</ParamField>
+<ParamField body="currency_code" type="string" default="USD">
+  A three-letter currency code.
+</ParamField>
+<ParamField body="details" type="string">
+  Notes attached to the expense.
+</ParamField>
+<ParamField body="category_id" type="integer">
+  A Splitwise category id. Splitwise picks General if you leave it out.
+</ParamField>
+<ParamField body="repeat_interval" type="string" default="never">
+  `weekly`, `fortnightly` (every two weeks), `monthly`, `yearly` or `never`.
+</ParamField>
+
+## `create_payment`
+
+Records that one person paid another back. It doesn't move any money.
+
+<Tabs>
+  <Tab title="You paid someone">
+    "I sent Ana $40."
+
+    ```json
+    { "to_user_id": 2002, "amount": "40.00" }
+    ```
+  </Tab>
+  <Tab title="Someone paid you">
+    "Ana paid me back $25 for the trip on Venmo."
+
+    ```json
+    {
+      "from_user_id": 2002,
+      "to_user_id": 1001,
+      "amount": "25.00",
+      "group_id": 123456,
+      "description": "Venmo"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+<ParamField body="to_user_id" type="integer" required>
+  Who received the money.
+</ParamField>
+<ParamField body="amount" type="string" required>
+  The amount paid, such as `"40.00"`.
+</ParamField>
+<ParamField body="from_user_id" type="integer">
+  Who sent the money. Defaults to you.
+</ParamField>
+<ParamField body="group_id" type="integer" default="0">
+  Settle up inside this group.
+</ParamField>
+<ParamField body="description" type="string" default="Payment">
+  The label shown in Splitwise.
+</ParamField>
+<ParamField body="date" type="string">
+  An ISO date or datetime. Defaults to now.
+</ParamField>
+<ParamField body="currency_code" type="string" default="USD">
+  A three-letter currency code.
+</ParamField>
+
+## `update_expense`
+
+Changes an existing expense or payment. Pass its `id` plus any `create_expense` field you want to change. Everything else stays the same.
+
+```json
+{ "id": 3456789012, "description": "Dinner at Nopa (incl. tip)" }
+```
+
+- **Changing the split:** `users` replaces the whole split, so it must list everyone. If you don't pass a new `cost`, the shares are checked against the current one.
+- **Stopping a repeating expense:** set `repeat_interval` to `never`.
+
+## `delete_expense`
+
+Deletes an expense or payment and removes it from everyone's balances.
+
+```json
+{ "id": 3456789012 }
+```
+
+Splitwise keeps deleted expenses, and you can restore them from the Splitwise website.

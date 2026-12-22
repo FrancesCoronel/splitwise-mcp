@@ -1,0 +1,38 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "Splitwise MCP",
+  "description": "Docs for Splitwise MCP, an unofficial open-source remote MCP server that connects Splitwise to Claude, ChatGPT and Gemini.",
+  "colors": {
+    "primary": "#CA2E55",
+    "light": "#F07A97",
+    "dark": "#CA2E55"
+  },
+  "icons": { "library": "lucide" },
+  "styling": { "latex": false },
+  "navigation": {
+    "groups": [
+      { "group": "Get started", "pages": ["index", "quickstart", "connect"] },
+      { "group": "Other ways to deploy", "pages": ["setup/command-line", "setup/agent", "setup/phone"] },
+      { "group": "Tools", "pages": ["tools/read", "tools/expenses", "tools/groups-and-friends"] },
+      { "group": "Run it", "pages": ["how-it-works", "environment-variables", "security", "troubleshooting"] }
+    ]
+  },
+  "navbar": {
+    "links": [{ "type": "github", "href": "https://github.com/FrancesCoronel/splitwise-mcp" }]
+  },
+  "contextual": { "options": ["copy", "view", "claude", "chatgpt"] },
+  "footer": {
+    "socials": { "github": "https://github.com/FrancesCoronel/splitwise-mcp" },
+    "links": [
+      {
+        "header": "Project",
+        "items": [
+          { "label": "Changelog", "href": "https://github.com/FrancesCoronel/splitwise-mcp/blob/main/CHANGELOG.md" },
+          { "label": "Report a problem", "href": "https://github.com/FrancesCoronel/splitwise-mcp/issues" },
+          { "label": "MIT license", "href": "https://github.com/FrancesCoronel/splitwise-mcp/blob/main/LICENSE" }
+        ]
+      }
+    ]
+  }
+}

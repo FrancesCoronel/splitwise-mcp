@@ -1,0 +1,72 @@
+---
+title: "Connect Claude, ChatGPT or Gemini to Splitwise"
+sidebarTitle: "Connect a client"
+description: "Add your Splitwise MCP connector URL to Claude, Claude Code, ChatGPT, Gemini CLI or any other MCP client that supports Streamable HTTP."
+keywords: ["claude", "claude code", "chatgpt", "gemini cli", "connector"]
+---
+
+Every client connects to Splitwise MCP with the same connector URL from the [quickstart](/quickstart). Pick your client below.
+
+```text
+https://<your-project>.vercel.app/api/mcp?key=<MCP_ACCESS_KEY>
+```
+
+<Tabs>
+  <Tab title="Claude">
+    On web, desktop or mobile:
+
+    1. Go to **Settings**, then **Connectors**.
+    2. Choose **Add custom connector**.
+    3. Paste your connector URL.
+
+    Connectors sync across your devices.
+  </Tab>
+  <Tab title="ChatGPT">
+    1. Go to [chatgpt.com/plugins](https://chatgpt.com/plugins).
+    2. Click **+**, then **Add custom MCP server**.
+    3. Set **Server URL** to your connector URL.
+    4. Set **Authentication** to **No authentication**. The key is already in the URL.
+
+    See [OpenAI's developer mode docs](https://developers.openai.com/api/docs/guides/developer-mode).
+  </Tab>
+  <Tab title="Claude Code">
+    ```bash
+    claude mcp add --transport http splitwise "<connector URL>"
+    ```
+
+    Keep the quotes, because the URL contains `?`. Add `--scope user` to use it in every project.
+  </Tab>
+  <Tab title="Gemini CLI">
+    ```bash
+    gemini mcp add --transport http -s user splitwise "<connector URL>"
+    ```
+
+    Or add it to `~/.gemini/settings.json`:
+
+    ```json
+    {
+      "mcpServers": {
+        "splitwise": { "httpUrl": "<connector URL>" }
+      }
+    }
+    ```
+  </Tab>
+  <Tab title="Other clients">
+    Use any client that supports Streamable HTTP. If it can send headers, leave the key out of the URL:
+
+    ```text
+    URL: https://<your-project>.vercel.app/api/mcp
+    Authorization: Bearer <MCP_ACCESS_KEY>
+    ```
+
+    This is safer than `?key=`, because the key stays out of your request logs.
+  </Tab>
+</Tabs>
+
+<Warning>
+  If you turned writes on, set the write tools to **Ask before use** (or "always ask") in your client, so you approve every change.
+</Warning>
+
+<Note>
+  We haven't checked whether the Gemini app at gemini.google.com accepts custom MCP servers.
+</Note>
