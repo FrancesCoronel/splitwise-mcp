@@ -44,6 +44,16 @@ A small remote [MCP](https://modelcontextprotocol.io) server that connects Split
 >
 > 💬 *"Split last night's $90 dinner at Nopa with Ana and Ben. I paid."*
 
+### See it work
+
+Logging lunch by voice in Claude takes about 15 seconds:
+
+<p align="center">
+  <img src="docs/assets/voice-example.png" width="620" alt="A Claude chat. The request, dictated by voice: Can you add a 4194 Splitwise for Chick-fil-A between Andrew and I, please? Claude reads 4194 as $41.94, says it was paid by you and split evenly, adds the expense with the Splitwise connector, and confirms that Andrew owes you $20.97.">
+</p>
+
+Voice mode heard "4194", and Claude logged it as $41.94. Behind the scenes, `find_person` looked up Andrew, `whoami` got the payer's user id, and `create_expense` added the even split. Logging expenses needs [writes turned on](#environment-variables).
+
 ## Set it up in 2 minutes
 
 You need a Splitwise API key, and **getting one requires a paid Splitwise Pro subscription** (see the note above). With Pro: go to https://secure.splitwise.com/apps, register an app (any name and URL), and copy its **API key** (`SPLITWISE_API_KEY`, 🔒 confidential). It acts as your whole Splitwise account, with read and write access. Splitwise has no scopes or read-only keys, which is why this server has its own write switch.
@@ -315,7 +325,7 @@ npm run typecheck  # tsc over api/, lib/ and test/
 | `api/mcp.ts` | The Vercel Function: endpoint auth and tool registration |
 | `lib/splitwise.ts` | Splitwise client, validation and normalization helpers (outside `api/` so Vercel doesn't deploy it as its own function) |
 | `scripts/setup.mjs` | The one-command deploy |
-| `docs/assets/` | `hero.png` (README banner, 2560×1280), `architecture.png` and `settle-up-flow.png` (README diagrams), and `social-preview.png` (upload under GitHub → Settings → General → Social preview). All use the Frances Coronel design system, with [Lucide](https://lucide.dev) icons: Latina Essential, dark teal `#253137`, raspberry `#ca2e55`. The font is licensed, so it's baked into the images and not committed. |
+| `docs/assets/` | `hero.png` (README banner, 2560×1280), `architecture.png` and `settle-up-flow.png` (README diagrams), `voice-example.png` (a real Claude chat screenshot), and `social-preview.png` (upload under GitHub → Settings → General → Social preview). All except the screenshot use the Frances Coronel design system, with [Lucide](https://lucide.dev) icons: Latina Essential, dark teal `#253137`, raspberry `#ca2e55`. The font is licensed, so it's baked into the images and not committed. |
 | `.github/workflows/` | `pr.yml` runs the typecheck, tests, dependency audit and security checks on every push and PR, from the shared [FrancesCoronel/workflows](https://github.com/FrancesCoronel/workflows); `codeql.yml` and `community.yml` come from there too |
 | `SECURITY.md` | How to report a vulnerability privately |
 | `test/` | Vitest suites for the helpers, the tools (through a real MCP client), the HTTP handler and the setup script |
